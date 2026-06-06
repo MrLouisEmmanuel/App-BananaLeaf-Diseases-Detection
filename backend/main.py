@@ -97,27 +97,34 @@ async def detect_disease(file: UploadFile = File(...)):
             
             # Predict
             pred_mask = unet_model.predict(input_tensor)[0]
-            
+
+            # Squeeze mask to 2D: handle shapes (H,W,1), (H,W,N), or (H,W)
+            if pred_mask.ndim == 3:
+                if pred_mask.shape[-1] == 1:
+                    pred_mask_2d = pred_mask[:, :, 0]
+                else:
+                    pred_mask_2d = np.max(pred_mask, axis=-1)
+            else:
+                pred_mask_2d = pred_mask
+
+            # Ensure float32 dtype required by OpenCV
+            pred_mask_2d = pred_mask_2d.astype(np.float32)
+
             # Calculate confidence score (mean of activated pixels)
-            active_pixels = pred_mask[pred_mask > 0.5]
+            active_pixels = pred_mask_2d[pred_mask_2d > 0.5]
             if len(active_pixels) > 0:
                 confidence_score = float(np.mean(active_pixels)) * 100
-                
-            # Create Heatmap
-            # Resize mask back to original image size
-            mask_resized = cv2.resize(pred_mask, (img.shape[1], img.shape[0]))
-            
+
+            # Create Heatmap - Resize 2D mask back to original image size
+            mask_resized = cv2.resize(pred_mask_2d, (img.shape[1], img.shape[0]))
+
             # Create a red overlay
             heatmap = np.zeros_like(img, dtype=np.uint8)
             heatmap[:, :, 2] = 255  # Red channel
-            
-            # Create alpha mask (max 50% opacity)
-            alpha = mask_resized * 0.5
-            if len(alpha.shape) == 2:
-                alpha = np.expand_dims(alpha, axis=-1)
-            elif alpha.shape[-1] != 1:
-                alpha = alpha[:, :, 0:1] # take one channel if multiple
-                
+
+            # Create alpha mask (max 50% opacity), expand to 3 channels for blending
+            alpha = (mask_resized * 0.5)[:, :, np.newaxis]
+
             # Blend image and heatmap
             heatmap_overlay = (alpha * heatmap + (1 - alpha) * img).astype(np.uint8)
             cv2.imwrite(heatmap_filepath, heatmap_overlay)
