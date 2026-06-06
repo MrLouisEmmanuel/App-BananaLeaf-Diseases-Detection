@@ -1,0 +1,12 @@
+fastapi==0.103.2
+uvicorn==0.23.2
+python-multipart==0.0.6
+numpy<2.0.0
+opencv-python-headless==4.8.1.78
+google-generativeai
+tensorflow>=2.16.1
+pydantic==2.4.2
+firebase-admin==6.2.0
+python-dotenv==1.0.0
+pillow==10.0.1
+tf_keras

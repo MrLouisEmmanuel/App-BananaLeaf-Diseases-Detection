@@ -1,0 +1,25 @@
+name: banana_leaf_detection
+description: Aplikasi Deteksi Penyakit Daun Pisang.
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=2.19.4 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  image_picker: ^1.0.4
+  http: ^1.1.0
+  cached_network_image: ^3.3.0
+  flutter_markdown: ^0.6.18
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
