@@ -1,9 +1,10 @@
 class DetectionResult {
   final String status;
   final String timestamp;
+  final bool isHealthy;
   final String diseaseName;
+  final double accuracy;
   final double infectedAreaPercentage;
-  final double confidenceScore;
   final String originalImageUrl;
   final String heatmapImageUrl;
   final String description;
@@ -13,9 +14,10 @@ class DetectionResult {
   DetectionResult({
     required this.status,
     required this.timestamp,
+    required this.isHealthy,
     required this.diseaseName,
+    required this.accuracy,
     required this.infectedAreaPercentage,
-    required this.confidenceScore,
     required this.originalImageUrl,
     required this.heatmapImageUrl,
     required this.description,
@@ -30,9 +32,10 @@ class DetectionResult {
     return DetectionResult(
       status: json['status'] ?? '',
       timestamp: json['timestamp'] ?? '',
+      isHealthy: results['is_healthy'] ?? true,
       diseaseName: results['disease_name'] ?? '',
+      accuracy: (results['accuracy'] ?? 0).toDouble(),
       infectedAreaPercentage: (results['infected_area_percentage'] ?? 0).toDouble(),
-      confidenceScore: (results['confidence_score'] ?? 0).toDouble(),
       originalImageUrl: results['original_image_url'] ?? '',
       heatmapImageUrl: results['heatmap_image_url'] ?? '',
       description: explanation['description'] ?? '',

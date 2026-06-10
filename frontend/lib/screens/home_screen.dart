@@ -113,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           const SizedBox(height: 12),
           Text(
-            'U-Net Segmentation + Gemini AI',
+            'U-Net + Gemini AI',
             style: TextStyle(
               fontSize: 13,
               color: Colors.grey[500],

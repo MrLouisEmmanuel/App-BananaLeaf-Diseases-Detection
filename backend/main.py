@@ -1,9 +1,14 @@
 import os
-import io
+import sys
 import json
 import datetime
 import uuid
 import traceback
+
+# Fix Windows console encoding for emoji/unicode output
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 import cv2
 import numpy as np
@@ -14,43 +19,46 @@ import uvicorn
 
 import tensorflow as tf
 from dotenv import load_dotenv
-import google.generativeai as genai
+from google import genai
 from PIL import Image
+import re
 
 # ============================================================
 # 1. SETUP ENVIRONMENT & API KEY
 # ============================================================
 load_dotenv()
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
-    print("✅ Gemini API Key configured successfully.")
+if not GEMINI_API_KEY:
+    print("❌ GEMINI_API_KEY tidak ditemukan di .env")
 else:
-    print("⚠️  WARNING: GEMINI_API_KEY not found in .env file!")
+    print("✅ Gemini API Key configured successfully.")
 
 # ============================================================
 # 2. GEMINI MODEL CONFIGURATION (3-Tier Fallback)
 # ============================================================
 GEMINI_MODELS = [
-    {"name": "gemini-3.5-flash",      "label": "Model Utama"},
-    {"name": "gemini-flash-latest",   "label": "Model Cadangan 1"},
+    {"name": "gemma-4-31b-it",        "label": "Model Utama"},
+    {"name": "gemini-3.5-flash",      "label": "Model Cadangan 1"},
     {"name": "gemini-3.1-flash-lite", "label": "Model Cadangan 2"},
 ]
+
+# Area coverage threshold: >= 1.0% = diseased, < 1.0% = healthy
+AREA_THRESHOLD_PERCENT = 1.0
 
 # ============================================================
 # 3. INITIALIZE FASTAPI
 # ============================================================
-app = FastAPI(title="Banana Leaf Disease Detection API")
+app = FastAPI(title="Banana Leaf Disease Detection API (Final U-Net)")
 
 STATIC_DIR = "static"
 os.makedirs(STATIC_DIR, exist_ok=True)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # ============================================================
-# 4. LOAD U-NET MODEL
+# 4. LOAD U-NET MODEL (TensorFlow)
 # ============================================================
-MODEL_PATH = "../unet-segmentation-model.h5"
+MODEL_PATH = "models/unet-segmentation-model.h5"
 
 class CastLayer(tf.keras.layers.Layer):
     def __init__(self, **kwargs):
@@ -66,132 +74,152 @@ try:
         compile=False,
         safe_mode=False
     )
-    print("✅ Model U-Net successfully loaded.")
+    print("✅ Model U-Net loaded successfully.")
     print(f"   Input shape : {unet_model.input_shape}")
     print(f"   Output shape: {unet_model.output_shape}")
 except Exception as e:
     unet_model = None
-    print(f"❌ Failed to load model: {e}")
-
-
+    print(f"❌ Failed to load U-Net model: {e}")
 
 # ============================================================
-# 6. HEATMAP OVERLAY (Magenta Style - matching reference)
+# 5. CORE FUNCTIONS
 # ============================================================
-def create_heatmap_overlay(original_img, pred_mask_2d, threshold=0.5):
+
+def run_unet_inference(img_bgr):
     """
-    Creates a segmentation overlay with:
-    - Magenta/pink solid overlay on diseased areas
-    - Gold/yellow boundary edge between healthy and diseased
-    - Healthy areas remain untouched
+    Run U-Net inference on an image.
+    Returns the 2D probability mask (0-1) at 224x224.
+    """
+    input_size = (224, 224)
+    resized = cv2.resize(img_bgr, input_size)
+    input_tensor = np.expand_dims(resized, axis=0).astype(np.float32)
+
+    pred_mask = unet_model.predict(input_tensor, verbose=0)[0]
+
+    if pred_mask.ndim == 3:
+        pred_mask_2d = pred_mask[:, :, 0]
+    else:
+        pred_mask_2d = pred_mask
+
+    return pred_mask_2d.astype(np.float32)
+
+
+def calculate_metrics(unet_mask_2d, threshold=0.5):
+    """
+    Menghitung Area Coverage (%) dan Accuracy (Confidence rata-rata %).
+    """
+    binary_mask = (unet_mask_2d > threshold)
+    total_pixels = binary_mask.size
+    infected_pixels = np.sum(binary_mask)
+    
+    infected_area_percentage = (infected_pixels / total_pixels) * 100.0
+    
+    # Accuracy diambil dari rata-rata probabilitas pada pixel yang dianggap sakit
+    if infected_pixels > 0:
+        accuracy = np.mean(unet_mask_2d[binary_mask]) * 100.0
+    else:
+        accuracy = 0.0
+        
+    return round(infected_area_percentage, 2), round(accuracy, 2)
+
+
+def create_heatmap_overlay(original_img, binary_mask):
+    """
+    Creates a pure red overlay on diseased areas to match U-Net visualization.
     """
     h, w = original_img.shape[:2]
+    if binary_mask.shape[:2] != (h, w):
+        binary_mask = cv2.resize(binary_mask, (w, h), interpolation=cv2.INTER_NEAREST)
 
-    # Resize mask to original image dimensions
-    mask_resized = cv2.resize(pred_mask_2d, (w, h), interpolation=cv2.INTER_LINEAR)
+    mask_bool = binary_mask.astype(bool)
 
-    # Create binary mask
-    binary_mask = (mask_resized > threshold).astype(np.uint8)
-
-    # --- Magenta overlay on diseased area ---
-    magenta_overlay = np.zeros_like(original_img, dtype=np.uint8)
-    magenta_overlay[:, :] = [255, 0, 255]  # BGR: Magenta
-
-    # Semi-transparent blend (55% magenta, 45% original) on diseased areas only
-    alpha = 0.55
     result = original_img.copy()
-    diseased_region = binary_mask.astype(bool)
-    result[diseased_region] = cv2.addWeighted(
-        original_img[diseased_region], 1 - alpha,
-        magenta_overlay[diseased_region], alpha,
-        0
-    )
+    
+    # Ganti area yang terinfeksi dengan warna MERAH murni (BGR: [0, 0, 255])
+    result[mask_bool] = [0, 0, 255]
 
-    # --- Gold/yellow boundary edge ---
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-    dilated = cv2.dilate(binary_mask, kernel, iterations=1)
-    eroded = cv2.erode(binary_mask, kernel, iterations=1)
-    edge_zone = (dilated - eroded).astype(bool)
-
-    gold_color = np.array([0, 190, 255], dtype=np.uint8)  # BGR: Gold
-    result[edge_zone] = cv2.addWeighted(
-        result[edge_zone], 0.4,
-        np.full_like(result[edge_zone], gold_color), 0.6,
-        0
-    )
-
-    # --- Draw contour outline ---
-    contours, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    cv2.drawContours(result, contours, -1, (0, 165, 255), 2)  # Orange contour
-
-    return result, mask_resized
-
+    return result
 
 # ============================================================
-# 7. GEMINI AI WITH 3-TIER FALLBACK
+# 6. GEMINI AI FINAL ANALYSIS
 # ============================================================
-def call_gemini_api(image_bytes, infected_area_percentage):
+
+def call_gemini_api(image_path, is_healthy, accuracy, area_coverage):
     """
-    Calls Gemini API with 3-tier fallback strategy.
+    Final Analysis menggunakan Gemini API berdasarkan status sakit/sehat.
     """
     if not GEMINI_API_KEY:
-        print("⚠️  No API key, skipping Gemini analysis.")
         return None, "Tidak tersedia"
 
-    pil_img = Image.open(io.BytesIO(image_bytes))
+    try:
+        pil_img = Image.open(image_path)
+    except Exception as e:
+        print(f"❌ Gagal memuat gambar untuk Gemini: {e}")
+        return None, "Gagal memuat gambar"
 
-    prompt = f"""Kamu adalah ahli penyakit tanaman pisang.
-Lihat foto daun pisang ini. Sistem AI sudah mendeteksi bahwa {infected_area_percentage:.1f}% area daun terinfeksi penyakit.
+    if is_healthy:
+        prompt = f"""Kamu adalah ahli perawatan tanaman pisang.
+Lihat foto daun pisang ini. Sistem AI mendeteksi bahwa daun ini SEHAT (Area infeksi < 1%).
 
 Tugasmu:
-1. Sebutkan nama penyakitnya (gunakan nama lokal dan ilmiah).
-2. Jelaskan penyakit ini dengan bahasa sederhana yang bisa dipahami petani Indonesia. Jelaskan penyebabnya dan apa akibatnya jika tidak ditangani.
+1. Konfirmasi bahwa daun terlihat sehat berdasarkan pengamatanmu.
+2. Jelaskan secara singkat ciri-ciri daun pisang yang sehat agar petani bisa membandingkan.
+3. Berikan 4-5 tips perawatan rutin dan pencegahan penyakit yang praktis untuk menjaga tanaman pisang tetap sehat.
+
+PENTING: Jawab HANYA dalam format JSON mentah berikut (TANPA markdown, TANPA code block):
+{{"disease_name": "Sehat", "description": "Penjelasan singkat...", "solutions": ["Tips 1", "Tips 2", "Tips 3"]}}"""
+    else:
+        prompt = f"""Kamu adalah ahli penyakit tanaman pisang.
+Lihat foto deteksi daun pisang ini. Sistem AI telah menyoroti area yang sakit dengan warna merah (Overlay).
+(Accuracy / Keyakinan Model: {accuracy}%, Area Infeksi: {area_coverage}%).
+
+Tugasmu:
+1. Sebutkan nama penyakitnya (gunakan nama lokal dan ilmiah) berdasarkan pola area merah dan gambar aslinya.
+2. Jelaskan penyakit ini dengan bahasa sederhana yang bisa dipahami petani Indonesia. Jelaskan penyebabnya dan akibatnya jika tidak ditangani.
 3. Berikan 4-5 langkah penanganan dan pencegahan yang praktis dan bisa langsung dilakukan petani.
 
 PENTING: Jawab HANYA dalam format JSON mentah berikut (TANPA markdown, TANPA code block):
-{{"disease_name": "Nama Penyakit", "description": "Penjelasan singkat dan mudah dipahami...", "solutions": ["Langkah 1", "Langkah 2", "Langkah 3", "Langkah 4"]}}"""
+{{"disease_name": "Nama Penyakit", "description": "Penjelasan singkat...", "solutions": ["Langkah 1", "Langkah 2", "Langkah 3"]}}"""
 
     for model_config in GEMINI_MODELS:
         model_name = model_config["name"]
         model_label = model_config["label"]
 
         try:
-            print(f"🔄 Mencoba {model_label}: {model_name}...")
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content([prompt, pil_img])
+            print(f"🔄 Final Analysis - Mencoba {model_label}: {model_name}...")
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            response = client.models.generate_content(
+                model=model_name,
+                contents=[prompt, pil_img]
+            )
             response_text = response.text.strip()
-
-            # Clean markdown formatting
-            response_text = response_text.replace("```json", "").replace("```", "").strip()
-
-            gemini_data = json.loads(response_text)
-            print(f"✅ Berhasil menggunakan {model_label}: {model_name}")
+            
+            start = response_text.find('{')
+            end = response_text.rfind('}')
+            if start != -1 and end != -1 and end > start:
+                json_str = response_text[start:end+1]
+            else:
+                json_str = response_text
+                
+            json_str = re.sub(r',\s*([}\]])', r'\1', json_str)
+            gemini_data = json.loads(json_str)
+            print(f"✅ Berhasil analisis dengan {model_name}")
             return gemini_data, model_name
 
         except Exception as e:
-            error_msg = str(e).lower()
-            print(f"❌ {model_label} ({model_name}) gagal: {e}")
+            print(f"⚠️ {model_name} gagal: {e}")
+            continue
 
-            if any(kw in error_msg for kw in ["429", "rate", "quota", "limit", "resource", "exhausted"]):
-                print(f"⏳ Kuota habis, beralih ke model berikutnya...")
-                continue
-            else:
-                print(f"⚠️  Error non-kuota, mencoba model berikutnya...")
-                continue
-
-    print("❌ Semua model Gemini gagal.")
     return None, "Semua model gagal"
 
 
 # ============================================================
-# 8. MAIN DETECTION ENDPOINT
+# 7. MAIN DETECTION ENDPOINT
 # ============================================================
 @app.post("/api/v1/detect")
 async def detect_disease(request: Request, file: UploadFile = File(...)):
     try:
         contents = await file.read()
-
-        # Decode image
         nparr = np.frombuffer(contents, np.uint8)
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
@@ -201,8 +229,8 @@ async def detect_disease(request: Request, file: UploadFile = File(...)):
             })
 
         orig_img = img.copy()
+        h, w = orig_img.shape[:2]
 
-        # Setup filenames
         file_id = str(uuid.uuid4())[:8]
         orig_filename = f"orig_{file_id}.jpg"
         heatmap_filename = f"heatmap_{file_id}.jpg"
@@ -211,72 +239,75 @@ async def detect_disease(request: Request, file: UploadFile = File(...)):
 
         cv2.imwrite(orig_filepath, orig_img)
 
-        # --- U-NET SEGMENTATION ---
+        # ==============================================
+        # FINAL PIPELINE (U-Net Only + Area Metrics)
+        # ==============================================
+        accuracy = 0.0
         infected_area_percentage = 0.0
-        confidence_score = 0.0
+        is_healthy = True
+        unet_binary = None
+
         if unet_model is not None:
-            input_size = (224, 224)
-            resized_img = cv2.resize(img, input_size)
-
-            # Do NOT normalize to 0-1, model has built-in Lambda layer
-            input_tensor = np.expand_dims(resized_img, axis=0).astype(np.float32)
-
-            # Predict
-            pred_mask = unet_model.predict(input_tensor, verbose=0)[0]
-
-            # Debug: print mask stats to verify correct behavior
-            print(f"📊 Mask stats: shape={pred_mask.shape}, "
-                  f"min={pred_mask.min():.4f}, max={pred_mask.max():.4f}, "
-                  f"mean={pred_mask.mean():.4f}")
-
-            # Squeeze to 2D (model output is (224, 224, 1) with sigmoid)
-            if pred_mask.ndim == 3:
-                pred_mask_2d = pred_mask[:, :, 0]
-            else:
-                pred_mask_2d = pred_mask
-
-            pred_mask_2d = pred_mask_2d.astype(np.float32)
-
-            # Calculate Metrics
-            threshold = 0.5
-            infected_area_percentage = round(float(np.mean(pred_mask_2d > threshold) * 100), 2)
+            print("\n" + "=" * 50)
+            print("🧠 STEP 1: U-Net Inference & Metrics Calculation")
+            print("=" * 50)
+            unet_mask_2d = run_unet_inference(img)
             
-            diseased_pixels = pred_mask_2d[pred_mask_2d > threshold]
-            if len(diseased_pixels) > 0:
-                confidence_score = round(float(np.mean(diseased_pixels) * 100), 2)
-            else:
-                confidence_score = 0.0
-                
-            print(f"📊 Infected Area: {infected_area_percentage}% | Confidence: {confidence_score}%")
+            infected_area_percentage, accuracy = calculate_metrics(unet_mask_2d, threshold=0.5)
+            print(f"   Area Coverage: {infected_area_percentage:.2f}%")
+            print(f"   Accuracy (Confidence): {accuracy:.2f}%")
 
-            # Create magenta-style heatmap overlay
-            heatmap_overlay, _ = create_heatmap_overlay(orig_img, pred_mask_2d)
+            # Threshold Decision
+            if infected_area_percentage >= AREA_THRESHOLD_PERCENT:
+                is_healthy = False
+                print(f"   🔴 PENYAKIT TERDETEKSI (Coverage >= {AREA_THRESHOLD_PERCENT}%)")
+            else:
+                is_healthy = True
+                print(f"   🟢 DAUN SEHAT (Coverage < {AREA_THRESHOLD_PERCENT}%)")
+
+            # Resize binary mask back to original resolution
+            unet_binary = (cv2.resize(unet_mask_2d, (w, h)) > 0.5).astype(np.uint8)
+
+        # --- Create heatmap overlay ---
+        print("\n🎨 STEP 2: Heatmap Overlay Creation")
+        if not is_healthy and unet_binary is not None:
+            heatmap_overlay = create_heatmap_overlay(orig_img, unet_binary)
             cv2.imwrite(heatmap_filepath, heatmap_overlay)
+            gemini_image_target = heatmap_filepath  # Gemini menganalisis Overlay Merah!
+            print("   Overlay merah berhasil disimpan.")
         else:
             cv2.imwrite(heatmap_filepath, orig_img)
+            gemini_image_target = orig_filepath
+            print("   Tidak ada overlay (Daun Sehat).")
 
-        # --- GEMINI AI ANALYSIS (with fallback) ---
-        disease_name = "Tidak Diketahui"
-        description = "Analisis AI tidak tersedia. Pastikan API Key Gemini sudah dikonfigurasi."
+        # --- STEP 3: Gemini AI Final Analysis ---
+        print(f"\n🤖 STEP 3: Gemini AI Analysis (Target: {gemini_image_target})")
+        disease_name = "Sehat" if is_healthy else "Tidak Diketahui"
+        description = "Analisis AI tidak tersedia."
         solutions = ["Konsultasikan dengan petugas penyuluh pertanian (PPL) terdekat."]
         gemini_model_used = "Tidak tersedia"
 
-        gemini_data, gemini_model_used = call_gemini_api(contents, infected_area_percentage)
+        gemini_data, gemini_model_used = call_gemini_api(
+            image_path=gemini_image_target, 
+            is_healthy=is_healthy, 
+            accuracy=accuracy, 
+            area_coverage=infected_area_percentage
+        )
+        
         if gemini_data:
             disease_name = gemini_data.get("disease_name", disease_name)
             description = gemini_data.get("description", description)
             solutions = gemini_data.get("solutions", solutions)
 
-        # Dynamic Base URL based on the incoming request (Fix for physical devices)
         base_url = str(request.base_url).rstrip("/")
-
         response_data = {
             "status": "success",
             "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "detection_results": {
+                "is_healthy": is_healthy,
                 "disease_name": disease_name,
+                "accuracy": accuracy,
                 "infected_area_percentage": infected_area_percentage,
-                "confidence_score": confidence_score,
                 "original_image_url": f"{base_url}/{STATIC_DIR}/{orig_filename}",
                 "heatmap_image_url": f"{base_url}/{STATIC_DIR}/{heatmap_filename}"
             },
@@ -287,6 +318,10 @@ async def detect_disease(request: Request, file: UploadFile = File(...)):
             }
         }
 
+        print(f"\n✅ Response: is_healthy={is_healthy}, acc={accuracy}%, area={infected_area_percentage:.2f}%, "
+              f"disease={disease_name}, gemini={gemini_model_used}")
+        print("=" * 50 + "\n")
+
         return JSONResponse(content=response_data)
 
     except Exception as e:
@@ -294,7 +329,6 @@ async def detect_disease(request: Request, file: UploadFile = File(...)):
         return JSONResponse(status_code=500, content={
             "status": "error", "message": str(e)
         })
-
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

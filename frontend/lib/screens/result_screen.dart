@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/detection_result.dart';
 
-class ResultScreen extends StatelessWidget {
+class ResultScreen extends StatefulWidget {
   final DetectionResult result;
   final File originalImage;
 
@@ -13,32 +13,39 @@ class ResultScreen extends StatelessWidget {
     required this.originalImage,
   }) : super(key: key);
 
-  Color _getSeverityColor(double score) {
-    if (score >= 30) return const Color(0xFFE63946);
-    if (score >= 10) return const Color(0xFFF77F00);
-    return const Color(0xFF2D6A4F);
+  @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+
+  // --- Colors based on health status ---
+  Color _getStatusColor() {
+    if (widget.result.isHealthy) return const Color(0xFF2D6A4F);
+    if (widget.result.infectedAreaPercentage >= 5.0) return const Color(0xFFE63946);
+    return const Color(0xFFF77F00);
   }
 
-  String _getSeverityLabel(double score) {
-    if (score >= 30) return 'Area penyakit luas';
-    if (score >= 10) return 'Area penyakit sedang';
-    if (score > 0) return 'Area penyakit kecil';
-    return 'Daun sehat';
+  String _getAccuracyLabel() {
+    if (widget.result.isHealthy) return 'Daun sehat';
+    if (widget.result.accuracy >= 90) return 'Tingkat keyakinan tinggi';
+    return 'Penyakit terdeteksi';
   }
 
   @override
   Widget build(BuildContext context) {
-    final severityColor = _getSeverityColor(result.infectedAreaPercentage);
+    final statusColor = _getStatusColor();
+    final bool isHealthy = widget.result.isHealthy;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAF7),
       body: CustomScrollView(
         slivers: [
-          // Collapsing App Bar with heatmap
+          // === COLLAPSING APP BAR ===
           SliverAppBar(
             expandedHeight: 300,
             pinned: true,
-            backgroundColor: const Color(0xFF1B4332),
+            backgroundColor: isHealthy ? const Color(0xFF2D6A4F) : const Color(0xFF1B4332),
             leading: IconButton(
               icon: Container(
                 padding: const EdgeInsets.all(8),
@@ -54,25 +61,28 @@ class ResultScreen extends StatelessWidget {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  CachedNetworkImage(
-                    imageUrl: result.heatmapImageUrl,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => Container(
-                      color: Colors.grey[200],
-                      child: const Center(child: CircularProgressIndicator()),
-                    ),
-                    errorWidget: (context, url, error) => Image.file(
-                      originalImage,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+                  // Image: heatmap for diseased, original for healthy
+                  isHealthy
+                      ? Image.file(widget.originalImage, fit: BoxFit.cover)
+                      : CachedNetworkImage(
+                          imageUrl: widget.result.heatmapImageUrl,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Container(
+                            color: Colors.grey[200],
+                            child: const Center(child: CircularProgressIndicator()),
+                          ),
+                          errorWidget: (context, url, error) => Image.file(
+                            widget.originalImage,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                   // Gradient overlay
                   Positioned(
                     bottom: 0,
                     left: 0,
                     right: 0,
                     child: Container(
-                      height: 100,
+                      height: 120,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
@@ -92,23 +102,30 @@ class ResultScreen extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.5),
+                        color: isHealthy
+                            ? const Color(0xFF2D6A4F).withOpacity(0.8)
+                            : Colors.black.withOpacity(0.5),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            width: 8, height: 8,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFF00FF),
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: isHealthy 
+                                  ? const Color(0xFF95D5B2) 
+                                  : const Color(0xFFFF0000), // Pure Red dot
                               shape: BoxShape.circle,
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'Area penyakit terarsir',
-                            style: TextStyle(color: Colors.white70, fontSize: 12),
+                          Text(
+                            isHealthy 
+                                ? 'Daun sehat' 
+                                : 'Area terinfeksi (AI Overlay)',
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
                           ),
                         ],
                       ),
@@ -119,20 +136,23 @@ class ResultScreen extends StatelessWidget {
             ),
           ),
 
-          // Content
+          // === CONTENT ===
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // === DISEASE NAME + DICE SCORE CARD ===
+                  // === STATUS CARD (HEALTHY / DISEASED) ===
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: isHealthy ? const Color(0xFFD8F3DC) : Colors.white,
                       borderRadius: BorderRadius.circular(16),
+                      border: isHealthy
+                          ? Border.all(color: const Color(0xFF95D5B2), width: 1)
+                          : null,
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.04),
@@ -144,53 +164,53 @@ class ResultScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Status indicator
                         Row(
                           children: [
-                            Container(
-                              width: 8, height: 8,
-                              decoration: BoxDecoration(
-                                color: severityColor,
-                                shape: BoxShape.circle,
-                              ),
+                            Icon(
+                              isHealthy ? Icons.check_circle_rounded : Icons.warning_rounded,
+                              size: 20,
+                              color: statusColor,
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'Hasil Deteksi',
+                              isHealthy ? 'Daun Sehat' : 'Penyakit Terdeteksi',
                               style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.grey[500],
-                                letterSpacing: 0.5,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: statusColor,
+                                letterSpacing: 0.3,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
+                        // Disease name
                         Text(
-                          result.diseaseName,
-                          style: const TextStyle(
+                          widget.result.diseaseName,
+                          style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF1B4332),
+                            color: isHealthy ? const Color(0xFF1B4332) : const Color(0xFF1B4332),
                             height: 1.3,
                           ),
                         ),
                         const SizedBox(height: 16),
 
-                        // Infected Area bar
+                        // Accuracy Score bar
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Area Terinfeksi',
+                              'Akurasi AI',
                               style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                             ),
                             Text(
-                              '${result.infectedAreaPercentage}%  ·  ${_getSeverityLabel(result.infectedAreaPercentage)}',
+                              '${widget.result.accuracy}%  ·  ${_getAccuracyLabel()}',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: severityColor,
+                                color: statusColor,
                               ),
                             ),
                           ],
@@ -199,16 +219,53 @@ class ResultScreen extends StatelessWidget {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
-                            value: result.infectedAreaPercentage / 100,
+                            value: widget.result.accuracy / 100,
                             backgroundColor: Colors.grey[100],
-                            color: severityColor,
+                            color: statusColor,
                             minHeight: 6,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 16),
+
+                        // Area Coverage
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Luas Area Infeksi',
+                              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                            ),
+                            Text(
+                              '${widget.result.infectedAreaPercentage}%',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: statusColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: widget.result.infectedAreaPercentage / 100,
+                            backgroundColor: Colors.grey[100],
+                            color: isHealthy ? const Color(0xFF95D5B2) : const Color(0xFFE63946),
+                            minHeight: 6,
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
                         Text(
-                          '${result.infectedAreaPercentage}% dari permukaan daun terdeteksi memiliki gejala penyakit. Keyakinan AI: ${result.confidenceScore}%.',
-                          style: TextStyle(fontSize: 11, color: Colors.grey[400], fontStyle: FontStyle.italic),
+                          isHealthy
+                              ? 'Area infeksi di bawah 1% menunjukkan tidak ada gejala penyakit yang signifikan.'
+                              : 'Akurasi menunjukkan tingkat keyakinan AI. Area infeksi menunjukkan persentase sebaran penyakit pada daun.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[500],
+                            fontStyle: FontStyle.italic,
+                          ),
                         ),
                       ],
                     ),
@@ -216,7 +273,7 @@ class ResultScreen extends StatelessWidget {
 
                   const SizedBox(height: 20),
 
-                  // === AI ANALYSIS CARD ===
+                  // === AI ANALYSIS CARD (Always shown) ===
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
@@ -238,9 +295,9 @@ class ResultScreen extends StatelessWidget {
                           children: [
                             Icon(Icons.smart_toy_rounded, size: 18, color: Colors.grey[600]),
                             const SizedBox(width: 8),
-                            const Text(
-                              'Penjelasan AI',
-                              style: TextStyle(
+                            Text(
+                              isHealthy ? 'Analisis AI' : 'Penjelasan AI',
+                              style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF1B4332),
@@ -254,7 +311,7 @@ class ResultScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                result.modelUsed,
+                                widget.result.modelUsed,
                                 style: const TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
@@ -266,7 +323,7 @@ class ResultScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          result.description,
+                          widget.result.description,
                           style: TextStyle(
                             fontSize: 14,
                             color: Colors.grey[700],
@@ -279,7 +336,7 @@ class ResultScreen extends StatelessWidget {
 
                   const SizedBox(height: 20),
 
-                  // === SOLUTIONS CARD ===
+                  // === SOLUTIONS CARD (Always shown - different title) ===
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
@@ -299,11 +356,15 @@ class ResultScreen extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.lightbulb_outline_rounded, size: 18, color: Colors.grey[600]),
+                            Icon(
+                              isHealthy ? Icons.spa_rounded : Icons.lightbulb_outline_rounded,
+                              size: 18,
+                              color: Colors.grey[600],
+                            ),
                             const SizedBox(width: 8),
-                            const Text(
-                              'Solusi & Pencegahan',
-                              style: TextStyle(
+                            Text(
+                              isHealthy ? 'Tips Perawatan & Pencegahan' : 'Solusi & Pencegahan',
+                              style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF1B4332),
@@ -312,7 +373,7 @@ class ResultScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        ...result.solutions.asMap().entries.map((entry) {
+                        ...widget.result.solutions.asMap().entries.map((entry) {
                           final index = entry.key;
                           final solution = entry.value;
                           return Padding(
@@ -324,16 +385,20 @@ class ResultScreen extends StatelessWidget {
                                   width: 26,
                                   height: 26,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFD8F3DC),
+                                    color: isHealthy
+                                        ? const Color(0xFFD8F3DC)
+                                        : const Color(0xFFFFF3E0),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Center(
                                     child: Text(
                                       '${index + 1}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF2D6A4F),
+                                        color: isHealthy
+                                            ? const Color(0xFF2D6A4F)
+                                            : const Color(0xFFF57C00),
                                       ),
                                     ),
                                   ),
