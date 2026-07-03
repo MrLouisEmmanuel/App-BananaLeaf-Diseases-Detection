@@ -9,3 +9,4 @@ pydantic==2.4.2
 python-dotenv==1.0.0
 pillow==10.0.1
 tf_keras
+h5py
