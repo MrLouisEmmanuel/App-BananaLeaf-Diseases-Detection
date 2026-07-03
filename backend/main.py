@@ -17,6 +17,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
+# Force TensorFlow to use Keras 2 instead of Keras 3 (required for loading old .h5 models in TF 2.16+)
+os.environ["TF_USE_LEGACY_KERAS"] = "1"
 import tensorflow as tf
 from dotenv import load_dotenv
 from google import genai
