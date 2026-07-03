@@ -4,8 +4,8 @@ import 'package:http/http.dart' as http;
 import '../models/detection_result.dart';
 
 class ApiService {
-  // Use 10.0.2.2 for Android emulator to localhost, or your server IP. Change as needed.
-  static const String baseUrl = 'http://10.0.2.2:8000/api/v1';
+  // Cloud Run production API endpoint
+  static const String baseUrl = 'https://banana-leaf-api-333085609062.us-central1.run.app/api/v1';
 
   Future<DetectionResult?> detectDisease(File imageFile) async {
     try {
