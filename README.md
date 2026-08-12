@@ -1,4 +1,4 @@
-# Banana Leaf Disease Detection (AI-Powered)
+# Mobile-BLeaD-Detection - Banana Leaf Disease Detection (AI-Powered)
 
 Sebuah aplikasi cerdas berbasis **Flutter** dan **FastAPI** yang menggabungkan keunggulan segmentasi citra medis (U-Net) dan *Large Language Models* (Gemini AI) untuk mendeteksi, mendiagnosis, dan memberikan solusi penyakit pada daun pisang secara presisi.
 
