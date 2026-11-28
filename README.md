@@ -1,110 +1,82 @@
-# Mobile-BLeaD-Detection - Banana Leaf Disease Detection (AI-Powered)
+# 🍌 LeafScan — Deteksi Penyakit Daun Pisang (On-Device U-Net + Gemini AI)
 
-Sebuah aplikasi cerdas berbasis **Flutter** dan **FastAPI** yang menggabungkan keunggulan segmentasi citra medis (U-Net) dan *Large Language Models* (Gemini AI) untuk mendeteksi, mendiagnosis, dan memberikan solusi penyakit pada daun pisang secara presisi.
-
----
-
-## ✨ Fitur Utama
-
-- **🩺 Deteksi Pixel-Perfect (U-Net):** Menggunakan model AI U-Net untuk memindai daun pisang dan menyorot area yang terinfeksi secara spesifik dengan *overlay* warna merah murni.
-- **📊 Analisis Area Coverage:** Menghitung persentase luas infeksi pada daun. Jika area infeksi ≥ 1.0%, sistem akan langsung memperingatkan adanya penyakit.
-- **🎯 Tingkat Keyakinan Tinggi:** Memberikan metrik akurasi (*Confidence Score*) berdasarkan seberapa yakin model AI terhadap area yang ditandai sebagai penyakit.
-- **🤖 Gemini AI Diagnosis:** Tidak hanya menandai, gambar *overlay* yang dihasilkan akan langsung dianalisis oleh **Google Gemini AI** (gemma-4-31b-it / gemini-3.5-flash) untuk memberikan:
-  - Konfirmasi nama penyakit (lokal/ilmiah).
-  - Penjelasan penyebab dan dampak penyakit dengan bahasa sederhana.
-  - 4-5 tips dan langkah-langkah penanganan/perawatan bagi petani.
-- **📱 Aplikasi Mobile Elegan:** Antarmuka (*User Interface*) dibangun menggunakan Flutter yang interaktif, menampilkan animasi *progress bar*, dan kartu hasil deteksi secara instan.
+Aplikasi mobile berbasis **Flutter** dengan arsitektur **Hybrid Offline-First (Strategi B)**: segmentasi bercak penyakit **U-Net TFLite FP16** dijalankan langsung di perangkat HP (~150–350 ms, **100% jalan offline**, tanpa biaya server Cloud Run), lalu diperkaya diagnosis dan rekomendasi perawatan petani oleh **Google Gemini AI**.
 
 ---
 
-## 🏗️ Arsitektur Sistem
+## ✨ Fitur Utama (v2.0)
 
-- **Frontend:** Flutter (Dart)
-- **Backend:** FastAPI (Python)
-- **Segmentation Model:** TensorFlow (Keras) U-Net Model
-- **LLM Engine:** Google GenAI SDK (Gemini / Gemma)
-
----
-
-## 🛠️ Prasyarat (Prerequisites)
-
-Sebelum menjalankan proyek ini, pastikan sistem Anda telah menginstal:
-1. **Flutter SDK** (Versi terbaru)
-2. **Python 3.10+**
-3. Kunci API Google Gemini (Dapatkan di [Google AI Studio](https://aistudio.google.com/))
-4. File model `unet-segmentation-model.h5`
-
----
-
-## 🚀 Cara Menjalankan (Installation & Setup)
-
-### 1. Setup Backend (FastAPI)
-
-1. Buka terminal dan masuk ke folder `backend`:
-   ```bash
-   cd backend
-   ```
-2. Buat *virtual environment* dan aktifkan:
-   ```bash
-   python -m venv venv
-   # Windows:
-   venv\Scripts\activate
-   # Mac/Linux:
-   source venv/bin/activate
-   ```
-3. Instal dependensi:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Pindahkan/Letakkan file `unet-segmentation-model.h5` ke dalam folder `backend/models/`.
-5. Buat file `.env` di dalam folder `backend` dan masukkan API Key Anda:
-   ```env
-   GEMINI_API_KEY="AIzaSy...masukkan_api_key_anda_disini"
-   ```
-6. Jalankan Server:
-   ```bash
-   python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-   ```
-
-### 2. Setup Frontend (Flutter)
-
-1. Buka terminal baru dan masuk ke folder `frontend`:
-   ```bash
-   cd frontend
-   ```
-2. Instal *packages* Flutter:
-   ```bash
-   flutter pub get
-   ```
-3. Sambungkan perangkat (HP Android/iOS) atau gunakan Emulator.
-4. Jalankan aplikasi:
-   ```bash
-   flutter run
-   ```
-   *(Pastikan IP API URL di `lib/services/api_service.dart` mengarah ke IP komputer lokal Anda yang menjalankan Backend, bukan `localhost` jika menggunakan device fisik).*
+- **⚡ Segmentasi On-Device Instan (U-Net TFLite FP16, 14,85 MB):**
+  - Input **RGB 224×224** (identik dengan notebook training U-Net) berjalan di Dart Isolate agar UI selalu mulus.
+  - Menghasilkan **overlay merah semi-transparan + garis kontur** sehingga tekstur bercak daun tetap terlihat jelas oleh petani maupun AI.
+  - Bekerja **100% offline** di area kebun tanpa sinyal internet.
+- **🔍 Viewer Interaktif (Before/After Slider & Pinch-to-Zoom):**
+  - Geser perbandingan langsung antara **Foto Asli** vs **Overlay AI**, plus mode layar penuh dengan *pinch-to-zoom* hingga 5×.
+- **📷 Pratinjau Foto & Pengecekan Kualitas:**
+  - Cek otomatis foto terlalu gelap/silau, dilengkapi fitur **Putar 90°** dan **Fokus 1:1** sebelum dipindai.
+- **🤖 Diagnosis Progresif Gemini AI (Dual-Image + Structured JSON):**
+  - Hasil U-Net langsung tampil instan sementara Gemini menganalisis **2 gambar (Foto Asli + Overlay)** di latar belakang dengan *shimmer loading* dan tombol *Batalkan*.
+  - Dilengkapi validasi `is_banana_leaf` untuk menolak foto yang bukan daun pisang secara sopan.
+- **🗂️ Riwayat Scan Lokal (SQLite) + Catatan Kebun:**
+  - Menyimpan otomatis foto, tingkat keparahan (**Sehat / Ringan / Sedang / Berat**), persentase bercak, dan catatan lokasi/pohon petani (misal *"Blok B - Pohon #4"*).
+- **📚 Katalog Penyakit Pisang Offline:**
+  - Panduan gejala, penyebab, penanganan, dan pencegahan penyakit utama pisang (*Sigatoka Hitam*, *Sigatoka Kuning*, *Cordana*, *Layu Fusarium/Panama*, *Darah/Moko*, *Pestalotiopsis*).
+- **📤 Bagikan Laporan ke WhatsApp / PPL:**
+  - Satu klik untuk mengirim ringkasan diagnosis beserta gambar overlay ke grup petani atau Penyuluh Pertanian Lapangan (PPL).
 
 ---
 
-## 📂 Struktur Direktori
+## 🏗️ Arsitektur Sistem (Strategi B · Opsi B3 Prototipe)
 
-```text
-App-BananaLeaf-Diseases-Detection/
-├── backend/                  # Server FastAPI Python
-│   ├── models/               # Tempat menyimpan unet-segmentation-model.h5
-│   ├── static/               # Tempat menyimpan output gambar sementara
-│   ├── main.py               # Logika Utama (U-Net + Gemini)
-│   ├── requirements.txt      # Dependensi Python
-│   └── Dockerfile            # Konfigurasi Docker (Opsional)
-├── frontend/                 # Aplikasi Mobile Flutter
-│   ├── lib/
-│   │   ├── models/           # Data Models (DetectionResult)
-│   │   ├── screens/          # UI Screens (Result Screen, Home Screen)
-│   │   └── services/         # Koneksi HTTP ke Backend
-│   └── pubspec.yaml          # Dependensi Flutter
-└── README.md                 # Dokumentasi Proyek
+- **Mobile App:** Flutter 3 (Material 3, Light & Dark Mode)
+- **On-Device ML:** `tflite_flutter` (LiteRT / XNNPACK) + `assets/models/unet_banana_fp16.tflite`
+- **Local Database:** SQLite (`sqflite`) untuk riwayat pemindaian permanen
+- **LLM Engine (Prototipe B3):** Gemini Developer REST API (`Dio` + `x-goog-api-key` + Structured JSON Schema) di balik *interface* abstrak `AiDiagnosisService` — siap dimigrasi ke **Opsi B1 (Firebase AI Logic + Firebase App Check)** saat publikasi ke Google Play / App Store.
+
+---
+
+## 🚀 Cara Menjalankan Aplikasi
+
+### 1. Instal Dependensi Flutter
+```bash
+cd frontend
+flutter pub get
+```
+
+### 2. Jalankan dengan API Key Gemini (Aman, Tanpa Hardcode di Git)
+Anda memiliki 2 cara untuk mengisi `GEMINI_API_KEY`:
+- **Cara A (Direkomendasikan — via CLI `--dart-define`):**
+  ```bash
+  flutter run --dart-define=GEMINI_API_KEY="MASUKKAN_API_KEY_ANDA"
+  ```
+- **Cara B (Praktis di HP — via Menu Pengaturan):**
+  Jalankan `flutter run` langsung, lalu buka tab **Pengaturan → Konfigurasi Gemini AI** untuk menyimpan key secara lokal di perangkat dan mengujinya dengan tombol **Tes Koneksi**.
+
+### 3. Build APK Release
+```bash
+cd frontend
+flutter build apk --release --dart-define=GEMINI_API_KEY="MASUKKAN_API_KEY_ANDA"
+```
+
+### 4. Konversi Ulang Model `.h5` ke `.tflite` (Opsional)
+Jika Anda melatih ulang model U-Net di notebook, simpan file `.h5` di `backend/models/unet-segmentation-model.h5` lalu jalankan:
+```bash
+python scripts/convert_unet_to_tflite.py
 ```
 
 ---
 
-## 🤝 Kontribusi
-Aplikasi ini dikembangkan untuk membantu dan mengedukasi petani pisang dalam menjaga ketahanan pangan dari penyakit tanaman. Fitur, laporan *bug*, maupun optimasi model sangat diterima melalui *Pull Request*.
+## 🧪 Pengujian & Verifikasi Kualitas
+
+```bash
+cd frontend
+flutter analyze
+flutter test
+```
+
+---
+
+## 🔒 Catatan Keamanan
+
+- **Jangan pernah** meng-commit file `.env`, keystore (`*.jks`), atau API key ke repositori Git (sudah dilindungi oleh `.gitignore`).
+- Sebelum merilis aplikasi ke **Google Play Store / App Store**, migrasikan implementasi `AiDiagnosisService` dari `GeminiDirectService` (Opsi B3) ke **Firebase AI Logic + Firebase App Check (Opsi B1)** dan siapkan *release signing keystore* melalui `frontend/android/key.properties`.

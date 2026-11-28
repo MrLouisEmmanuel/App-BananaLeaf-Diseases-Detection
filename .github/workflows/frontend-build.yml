@@ -1,4 +1,4 @@
-name: Build Frontend APK
+name: Build & Verify Frontend APK
 
 on:
   workflow_dispatch:
@@ -26,19 +26,29 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          cache: true
 
       - name: Get Flutter dependencies
-        run: |
-          cd frontend
-          flutter pub get
+        working-directory: frontend
+        run: flutter pub get
 
-      - name: Build APK
+      - name: Static Analysis
+        working-directory: frontend
+        run: flutter analyze
+
+      - name: Run Unit & Widget Tests
+        working-directory: frontend
+        run: flutter test
+
+      - name: Build Release APK
+        working-directory: frontend
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          cd frontend
-          flutter build apk --release
+          flutter build apk --release --dart-define=GEMINI_API_KEY="$GEMINI_API_KEY"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: banana-leaf-app-release
+          name: leafscan-banana-release
           path: frontend/build/app/outputs/flutter-apk/app-release.apk
