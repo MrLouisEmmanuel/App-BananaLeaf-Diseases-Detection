@@ -1,25 +1,36 @@
 name: banana_leaf_detection
-description: Aplikasi Deteksi Penyakit Daun Pisang.
+description: LeafScan - Aplikasi Deteksi Penyakit Daun Pisang (On-Device U-Net + Gemini AI).
 
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
-  sdk: '>=2.19.4 <4.0.0'
+  sdk: '>=3.4.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  image_picker: ^1.0.4
-  http: ^1.1.0
-  cached_network_image: ^3.3.0
-  flutter_markdown: ^0.6.18
+  image_picker: ^1.1.2
+  tflite_flutter: ^0.12.1
+  image: ^4.3.0
+  dio: ^5.7.0
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  share_plus: ^10.1.4
+  shared_preferences: ^2.3.5
+  connectivity_plus: ^6.1.2
+  intl: ^0.20.2
+  flutter_markdown_plus: ^1.0.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^2.0.0
+  flutter_lints: ^5.0.0
+  sqflite_common_ffi: ^2.3.4
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/models/unet_banana_fp16.tflite
