@@ -7,9 +7,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:banana_leaf_detection/main.dart';
 import 'package:banana_leaf_detection/models/ai_diagnosis.dart';
+import 'package:banana_leaf_detection/models/auth_user.dart';
 import 'package:banana_leaf_detection/models/scan_record.dart';
 import 'package:banana_leaf_detection/models/segmentation_result.dart';
 import 'package:banana_leaf_detection/services/ai_diagnosis_service.dart';
+import 'package:banana_leaf_detection/services/auth_repository.dart';
 import 'package:banana_leaf_detection/services/gemini_direct_service.dart';
 import 'package:banana_leaf_detection/services/history_database_service.dart';
 import 'package:banana_leaf_detection/services/unet_segmentation_service.dart';
@@ -41,18 +43,79 @@ class _FakeAiService implements AiDiagnosisService {
   }
 }
 
+class _FakeAuthRepository implements AuthRepository {
+  AuthUser? current;
+
+  _FakeAuthRepository({this.current});
+
+  @override
+  Future<AuthUser?> getCurrentUser() async => current;
+
+  @override
+  Future<LockoutStatus> getLockoutStatus() async => LockoutStatus.none;
+
+  @override
+  Future<AuthUser> signIn({
+    required String identifier,
+    required String password,
+  }) async {
+    current = AuthUser(
+      id: 'usr_test',
+      fullName: 'Budi Petani',
+      username: 'budi_tani',
+      email: 'budi@kebun.id',
+      createdAt: DateTime(2026, 11, 30),
+    );
+    return current!;
+  }
+
+  @override
+  Future<AuthUser> signUp({
+    required String fullName,
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    current = AuthUser(
+      id: 'usr_new',
+      fullName: fullName,
+      username: username,
+      email: email,
+      createdAt: DateTime(2026, 11, 30),
+    );
+    return current!;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
+  @override
+  Future<void> signOut() async {
+    current = null;
+  }
+}
+
 class _InMemoryHistoryService extends HistoryDatabaseService {
   final List<ScanRecord> _items = [];
 
   @override
-  Future<List<ScanRecord>> getAllRecords() async => List.unmodifiable(_items);
+  Future<List<ScanRecord>> getAllRecords({String? userId}) async {
+    if (userId == null) return List.unmodifiable(_items);
+    return List.unmodifiable(_items.where((r) => r.userId == userId));
+  }
 
   @override
-  Future<HistoryStats> getStats() async => HistoryStats(
-        totalScans: _items.length,
-        healthyCount: _items.where((r) => r.isHealthy).length,
-        diseasedCount: _items.where((r) => !r.isHealthy).length,
-      );
+  Future<HistoryStats> getStats({String? userId}) async {
+    final scoped = await getAllRecords(userId: userId);
+    return HistoryStats(
+      totalScans: scoped.length,
+      healthyCount: scoped.where((r) => r.isHealthy).length,
+      diseasedCount: scoped.where((r) => !r.isHealthy).length,
+    );
+  }
 
   @override
   Future<int> insertRecord(ScanRecord record) async {
@@ -72,7 +135,6 @@ void main() {
 
   group('UnetSegmentationService.computeMetrics', () {
     test('Daun sehat (<1%) menghasilkan confidence sehat tinggi, bukan 0%', () {
-      // 1000 piksel semuanya probabilitas rendah (0.02 -> yakin sehat 98%)
       final probs = List<double>.filled(1000, 0.02);
       final metrics = UnetSegmentationService.computeMetrics(probs);
 
@@ -165,6 +227,7 @@ void main() {
     test('Insert, update note, update diagnosis, stats, dan delete bekerja penuh', () async {
       final id = await dbService.insertRecord(
         ScanRecord(
+          userId: 'usr_1',
           createdAt: DateTime(2026, 11, 28, 10, 30),
           originalImagePath: '',
           overlayImagePath: '',
@@ -204,35 +267,76 @@ void main() {
       expect(fetched.farmerNote, 'Blok A - Pohon #3');
       expect(fetched.isOfflineFallback, isFalse);
 
-      final stats = await dbService.getStats();
+      final stats = await dbService.getStats(userId: 'usr_1');
       expect(stats.totalScans, 1);
       expect(stats.diseasedCount, 1);
       expect(stats.healthyCount, 0);
 
       await dbService.deleteRecord(fetched);
-      final remaining = await dbService.getAllRecords();
+      final remaining = await dbService.getAllRecords(userId: 'usr_1');
       expect(remaining, isEmpty);
     });
   });
 
-  group('BananaLeafApp Widget Tests', () {
-    testWidgets('Navigasi antar tab Scan, Riwayat, Katalog, dan Pengaturan bekerja',
+  group('BananaLeafApp AuthGate & Widget Tests', () {
+    testWidgets('Wajib Sign-In saat belum login (tanpa Mode Tamu) dan bisa buka Sign-Up',
         (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
+      final authRepo = _FakeAuthRepository(current: null);
       final fakeDb = _InMemoryHistoryService();
 
       await tester.pumpWidget(
         BananaLeafApp(
+          authRepositoryOverride: authRepo,
           aiServiceOverride: _FakeAiService(),
           historyDbOverride: fakeDb,
         ),
       );
       await tester.pumpAndSettle();
 
-      // Verifikasi Beranda Scan
+      // Harus mendarat di SignInScreen dan tidak ada tombol Mode Tamu
+      expect(find.text('Masuk ke LeafScan'), findsOneWidget);
+      expect(find.text('Username atau Email'), findsOneWidget);
+      expect(find.textContaining('Tamu'), findsNothing);
+
+      // Buka halaman Sign-Up & pastikan 5 field wajib tersedia
+      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Daftar Akun Baru'), findsOneWidget);
+      expect(find.text('Nama Lengkap'), findsOneWidget);
+      expect(find.text('Username'), findsOneWidget);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Kata Sandi'), findsOneWidget);
+      expect(find.text('Konfirmasi Kata Sandi'), findsOneWidget);
+    });
+
+    testWidgets('Navigasi 4 tab & profil akun di Pengaturan saat sudah login',
+        (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final loggedUser = AuthUser(
+        id: 'usr_test',
+        fullName: 'Budi Petani',
+        username: 'budi_tani',
+        email: 'budi@kebun.id',
+        createdAt: DateTime(2026, 11, 30),
+      );
+      final authRepo = _FakeAuthRepository(current: loggedUser);
+      final fakeDb = _InMemoryHistoryService();
+
+      await tester.pumpWidget(
+        BananaLeafApp(
+          authRepositoryOverride: authRepo,
+          aiServiceOverride: _FakeAiService(),
+          historyDbOverride: fakeDb,
+          initialUserOverride: loggedUser,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verifikasi Beranda Scan menyapa pengguna aktif
       expect(find.text('LeafScan'), findsOneWidget);
-      expect(find.text('Ambil Foto Daun'), findsOneWidget);
-      expect(find.text('Pilih dari Galeri'), findsOneWidget);
+      expect(find.text('Halo, Budi Petani'), findsOneWidget);
 
       // Pindah ke Tab Riwayat
       await tester.tap(find.text('Riwayat'));
@@ -255,10 +359,13 @@ void main() {
       expect(find.text('Bercak Daun Cordana'), findsOneWidget);
       expect(find.text('Bercak Daun Sigatoka Hitam'), findsNothing);
 
-      // Pindah ke Tab Pengaturan
+      // Pindah ke Tab Pengaturan & cek profil akun
       await tester.tap(find.text('Pengaturan'));
       await tester.pumpAndSettle();
-      expect(find.text('Konfigurasi Gemini AI (Prototipe B3)'), findsOneWidget);
+      expect(find.text('Budi Petani'), findsOneWidget);
+      expect(find.text('@budi_tani'), findsOneWidget);
+      expect(find.text('Ubah Sandi'), findsOneWidget);
+      expect(find.text('Keluar'), findsOneWidget);
     });
   });
 }
