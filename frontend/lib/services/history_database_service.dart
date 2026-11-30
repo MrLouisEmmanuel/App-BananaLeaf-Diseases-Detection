@@ -29,7 +29,7 @@ class HistoryDatabaseService {
   static final HistoryDatabaseService instance = HistoryDatabaseService();
 
   static const String _dbName = 'leafscan_history.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
   static const String _tableName = 'scan_records';
 
   final String? customDbPath;
@@ -51,6 +51,7 @@ class HistoryDatabaseService {
           await db.execute('''
             CREATE TABLE $_tableName (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
+              user_id TEXT NOT NULL DEFAULT '',
               created_at TEXT NOT NULL,
               original_image_path TEXT NOT NULL,
               overlay_image_path TEXT NOT NULL,
@@ -70,6 +71,13 @@ class HistoryDatabaseService {
               farmer_note TEXT NOT NULL DEFAULT ''
             )
           ''');
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              "ALTER TABLE $_tableName ADD COLUMN user_id TEXT NOT NULL DEFAULT ''",
+            );
+          }
         },
       ),
     );
@@ -143,14 +151,19 @@ class HistoryDatabaseService {
     return ScanRecord.fromMap(rows.first);
   }
 
-  Future<List<ScanRecord>> getAllRecords() async {
+  Future<List<ScanRecord>> getAllRecords({String? userId}) async {
     final db = await database;
-    final rows = await db.query(_tableName, orderBy: 'created_at DESC');
+    final rows = await db.query(
+      _tableName,
+      where: userId != null ? 'user_id = ?' : null,
+      whereArgs: userId != null ? [userId] : null,
+      orderBy: 'created_at DESC',
+    );
     return rows.map(ScanRecord.fromMap).toList();
   }
 
-  Future<HistoryStats> getStats() async {
-    final records = await getAllRecords();
+  Future<HistoryStats> getStats({String? userId}) async {
+    final records = await getAllRecords(userId: userId);
     final healthy = records.where((r) => r.isHealthy && r.isBananaLeaf).length;
     final diseased = records.where((r) => !r.isHealthy && r.isBananaLeaf).length;
     return HistoryStats(

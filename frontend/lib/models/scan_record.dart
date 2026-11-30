@@ -5,6 +5,7 @@ import 'segmentation_result.dart';
 /// Model data persisten untuk Riwayat Scan petani di database lokal SQLite.
 class ScanRecord {
   final int? id;
+  final String userId;
   final DateTime createdAt;
   final String originalImagePath;
   final String overlayImagePath;
@@ -25,6 +26,7 @@ class ScanRecord {
 
   const ScanRecord({
     this.id,
+    this.userId = '',
     required this.createdAt,
     required this.originalImagePath,
     required this.overlayImagePath,
@@ -58,6 +60,7 @@ class ScanRecord {
   }) {
     return ScanRecord(
       id: id ?? this.id,
+      userId: userId,
       createdAt: createdAt,
       originalImagePath: originalImagePath,
       overlayImagePath: overlayImagePath,
@@ -94,6 +97,7 @@ class ScanRecord {
   Map<String, dynamic> toMap() {
     return {
       if (id != null) 'id': id,
+      'user_id': userId,
       'created_at': createdAt.toIso8601String(),
       'original_image_path': originalImagePath,
       'overlay_image_path': overlayImagePath,
@@ -128,6 +132,7 @@ class ScanRecord {
 
     return ScanRecord(
       id: map['id'] as int?,
+      userId: map['user_id']?.toString() ?? '',
       createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ??
           DateTime.now(),
       originalImagePath: map['original_image_path']?.toString() ?? '',
