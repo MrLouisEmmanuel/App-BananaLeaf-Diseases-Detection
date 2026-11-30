@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/config/app_config.dart';
 import '../core/theme/app_theme.dart';
+import '../models/auth_user.dart';
 import '../services/ai_diagnosis_service.dart';
 import '../services/history_database_service.dart';
 import '../services/unet_segmentation_service.dart';
@@ -14,6 +15,7 @@ import 'result_screen.dart';
 
 /// Beranda Utama LeafScan (Strategi B: On-Device U-Net + Progressive Gemini AI).
 class HomeScreen extends StatefulWidget {
+  final AuthUser currentUser;
   final AiDiagnosisService aiService;
   final HistoryDatabaseService historyDb;
   final int refreshToken;
@@ -23,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 
   const HomeScreen({
     super.key,
+    required this.currentUser,
     required this.aiService,
     required this.historyDb,
     required this.refreshToken,
@@ -87,7 +90,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadStats() async {
     try {
-      final stats = await widget.historyDb.getStats();
+      final stats = await widget.historyDb.getStats(
+        userId: widget.currentUser.id,
+      );
       if (!mounted) return;
       setState(() => _stats = stats);
     } catch (_) {}
@@ -145,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ResultScreen.fromSegmentation(
+            userId: widget.currentUser.id,
             segmentation: segResult,
             aiService: widget.aiService,
             historyDb: widget.historyDb,
@@ -213,7 +219,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Text(
-                    'Deteksi Penyakit Daun Pisang',
+                    'Halo, ${widget.currentUser.fullName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

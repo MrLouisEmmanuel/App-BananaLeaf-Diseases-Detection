@@ -19,6 +19,7 @@ import '../widgets/metric_progress_card.dart';
 /// - Tahap 2 (Background): Memperkaya diagnosis & langkah penanganan lewat Gemini AI,
 ///   dengan fallback panduan lokal otomatis jika petani sedang offline.
 class ResultScreen extends StatefulWidget {
+  final String userId;
   final Uint8List originalBytes;
   final Uint8List overlayBytes;
   final bool isHealthy;
@@ -33,6 +34,7 @@ class ResultScreen extends StatefulWidget {
   final VoidCallback? onOpenSettings;
 
   const ResultScreen._({
+    required this.userId,
     required this.originalBytes,
     required this.overlayBytes,
     required this.isHealthy,
@@ -48,12 +50,14 @@ class ResultScreen extends StatefulWidget {
   });
 
   factory ResultScreen.fromSegmentation({
+    required String userId,
     required SegmentationResult segmentation,
     required AiDiagnosisService aiService,
     required HistoryDatabaseService historyDb,
     VoidCallback? onOpenSettings,
   }) {
     return ResultScreen._(
+      userId: userId,
       originalBytes: segmentation.compressedOriginalBytes,
       overlayBytes: segmentation.overlayImageBytes,
       isHealthy: segmentation.isHealthy,
@@ -77,6 +81,7 @@ class ResultScreen extends StatefulWidget {
     VoidCallback? onOpenSettings,
   }) {
     return ResultScreen._(
+      userId: record.userId,
       originalBytes: originalBytes,
       overlayBytes: overlayBytes,
       isHealthy: record.isHealthy,
@@ -143,6 +148,7 @@ class _ResultScreenState extends State<ResultScreen> {
         overlayBytes: widget.overlayBytes,
       );
       final record = ScanRecord(
+        userId: widget.userId,
         createdAt: widget.timestamp,
         originalImagePath: paths.originalPath,
         overlayImagePath: paths.overlayPath,

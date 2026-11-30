@@ -12,6 +12,7 @@ enum HistoryFilter { all, diseased, healthy }
 
 /// Layar Riwayat Scan Lokal (SQLite) untuk memantau kondisi kebun dari waktu ke waktu.
 class HistoryScreen extends StatefulWidget {
+  final String userId;
   final HistoryDatabaseService historyDb;
   final AiDiagnosisService aiService;
   final int refreshToken;
@@ -20,6 +21,7 @@ class HistoryScreen extends StatefulWidget {
 
   const HistoryScreen({
     super.key,
+    required this.userId,
     required this.historyDb,
     required this.aiService,
     required this.refreshToken,
@@ -60,7 +62,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Future<void> _loadRecords() async {
     try {
-      final list = await widget.historyDb.getAllRecords();
+      final list = await widget.historyDb.getAllRecords(userId: widget.userId);
       if (!mounted) return;
       setState(() {
         _records = list;

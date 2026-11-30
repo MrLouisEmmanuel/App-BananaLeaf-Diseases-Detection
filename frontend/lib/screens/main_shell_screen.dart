@@ -1,24 +1,33 @@
 import 'package:flutter/material.dart';
+import '../models/auth_user.dart';
 import '../services/ai_diagnosis_service.dart';
+import '../services/auth_repository.dart';
 import '../services/history_database_service.dart';
 import 'catalog_screen.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
 
-/// Kerangka navigasi utama (4 Tab: Scan, Riwayat, Katalog, Pengaturan).
+/// Kerangka navigasi utama (4 Tab: Scan, Riwayat, Katalog, Pengaturan)
+/// yang terisolasi pada akun pengguna aktif (`currentUser`).
 class MainShellScreen extends StatefulWidget {
+  final AuthUser currentUser;
+  final AuthRepository authRepository;
   final AiDiagnosisService aiService;
   final HistoryDatabaseService historyDb;
   final bool isDarkMode;
   final ValueChanged<bool> onThemeChanged;
+  final Future<void> Function() onSignOut;
 
   const MainShellScreen({
     super.key,
+    required this.currentUser,
+    required this.authRepository,
     required this.aiService,
     required this.historyDb,
     required this.isDarkMode,
     required this.onThemeChanged,
+    required this.onSignOut,
   });
 
   @override
@@ -41,6 +50,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   Widget build(BuildContext context) {
     final screens = [
       HomeScreen(
+        currentUser: widget.currentUser,
         aiService: widget.aiService,
         historyDb: widget.historyDb,
         refreshToken: _historyRefreshToken,
@@ -49,6 +59,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onOpenSettings: () => _switchTab(3),
       ),
       HistoryScreen(
+        userId: widget.currentUser.id,
         historyDb: widget.historyDb,
         aiService: widget.aiService,
         refreshToken: _historyRefreshToken,
@@ -57,9 +68,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
       ),
       const CatalogScreen(),
       SettingsScreen(
+        currentUser: widget.currentUser,
+        authRepository: widget.authRepository,
         aiService: widget.aiService,
         isDarkMode: widget.isDarkMode,
         onThemeChanged: widget.onThemeChanged,
+        onSignOut: widget.onSignOut,
       ),
     ];
 

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
-import 'screens/main_shell_screen.dart';
+import 'models/auth_user.dart';
+import 'screens/auth_gate.dart';
 import 'services/ai_diagnosis_service.dart';
+import 'services/auth_repository.dart';
 import 'services/gemini_direct_service.dart';
 import 'services/history_database_service.dart';
+import 'services/local_secure_auth_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,14 +17,18 @@ void main() async {
 
 class BananaLeafApp extends StatefulWidget {
   final bool initialDarkMode;
+  final AuthRepository? authRepositoryOverride;
   final AiDiagnosisService? aiServiceOverride;
   final HistoryDatabaseService? historyDbOverride;
+  final AuthUser? initialUserOverride;
 
   const BananaLeafApp({
     super.key,
     this.initialDarkMode = false,
+    this.authRepositoryOverride,
     this.aiServiceOverride,
     this.historyDbOverride,
+    this.initialUserOverride,
   });
 
   @override
@@ -30,6 +37,7 @@ class BananaLeafApp extends StatefulWidget {
 
 class _BananaLeafAppState extends State<BananaLeafApp> {
   late bool _isDarkMode;
+  late final AuthRepository _authRepository;
   late final AiDiagnosisService _aiService;
   late final HistoryDatabaseService _historyDb;
 
@@ -37,6 +45,8 @@ class _BananaLeafAppState extends State<BananaLeafApp> {
   void initState() {
     super.initState();
     _isDarkMode = widget.initialDarkMode;
+    _authRepository =
+        widget.authRepositoryOverride ?? LocalSecureAuthRepository.instance;
     _aiService = widget.aiServiceOverride ?? GeminiDirectService();
     _historyDb = widget.historyDbOverride ?? HistoryDatabaseService.instance;
   }
@@ -54,11 +64,13 @@ class _BananaLeafAppState extends State<BananaLeafApp> {
       darkTheme: AppTheme.dark(),
       themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
       debugShowCheckedModeBanner: false,
-      home: MainShellScreen(
+      home: AuthGate(
+        authRepository: _authRepository,
         aiService: _aiService,
         historyDb: _historyDb,
         isDarkMode: _isDarkMode,
         onThemeChanged: _handleThemeChange,
+        initialUser: widget.initialUserOverride,
       ),
     );
   }
