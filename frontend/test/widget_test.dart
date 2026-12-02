@@ -15,6 +15,7 @@ import 'package:banana_leaf_detection/services/auth_repository.dart';
 import 'package:banana_leaf_detection/services/gemini_direct_service.dart';
 import 'package:banana_leaf_detection/services/history_database_service.dart';
 import 'package:banana_leaf_detection/services/unet_segmentation_service.dart';
+import 'package:banana_leaf_detection/widgets/metric_progress_card.dart';
 
 class _FakeAiService implements AiDiagnosisService {
   @override
@@ -276,6 +277,47 @@ void main() {
       final remaining = await dbService.getAllRecords(userId: 'usr_1');
       expect(remaining, isEmpty);
     });
+
+    test('Checklist langkah penanganan & jadwal cek ulang tersimpan di SQLite v3', () async {
+      final dueDate = DateTime.now().subtract(const Duration(hours: 1));
+      final id = await dbService.insertRecord(
+        ScanRecord(
+          userId: 'usr_farmer',
+          createdAt: DateTime(2026, 12, 1, 8, 0),
+          originalImagePath: '',
+          overlayImagePath: '',
+          isHealthy: false,
+          isBananaLeaf: true,
+          severity: SeverityLevel.severe,
+          infectedAreaPercentage: 22.4,
+          confidencePercentage: 95.1,
+          diseaseName: 'Indikasi Penyakit Daun (Mode Offline)',
+          scientificName: '',
+          description: 'Deteksi offline',
+          solutions: const ['Pangkas daun parah', 'Sterilkan parang'],
+          preventionTips: const ['Perbaiki drainase'],
+          modelUsed: 'Mode Offline (U-Net Lokal)',
+          isOfflineFallback: true,
+          inferenceTimeMs: 195,
+        ),
+      );
+
+      await dbService.updateCompletedSteps(id, [0, 1]);
+      await dbService.updateFollowUpDate(id, dueDate);
+
+      final fetched = await dbService.getRecordById(id);
+      expect(fetched, isNotNull);
+      expect(fetched!.completedSteps, [0, 1]);
+      expect(fetched.isTreatmentComplete, isTrue);
+      expect(fetched.followUpDate, isNotNull);
+      expect(fetched.isFollowUpDue, isTrue);
+
+      final stats = await dbService.getStats(userId: 'usr_farmer');
+      expect(stats.severeCount, 1);
+      expect(stats.pendingOfflineCount, 1);
+      expect(stats.followUpScheduledCount, 1);
+      expect(stats.dueFollowUpCount, 1);
+    });
   });
 
   group('BananaLeafApp AuthGate & Widget Tests', () {
@@ -359,13 +401,55 @@ void main() {
       expect(find.text('Bercak Daun Cordana'), findsOneWidget);
       expect(find.text('Bercak Daun Sigatoka Hitam'), findsNothing);
 
-      // Pindah ke Tab Pengaturan & cek profil akun
+      // Uji filter kategori gejala di Katalog
+      await tester.enterText(catalogSearch, '');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Layu & Kuning'));
+      await tester.pumpAndSettle();
+      expect(find.text('Layu Fusarium (Penyakit Panama)'), findsOneWidget);
+      expect(find.text('Bercak Daun Sigatoka Hitam'), findsNothing);
+
+      // Pindah ke Tab Pengaturan & cek profil akun + mode teks besar + panel pengembang terlipat
       await tester.tap(find.text('Pengaturan'));
       await tester.pumpAndSettle();
       expect(find.text('Budi Petani'), findsOneWidget);
       expect(find.text('@budi_tani'), findsOneWidget);
       expect(find.text('Ubah Sandi'), findsOneWidget);
       expect(find.text('Keluar'), findsOneWidget);
+      expect(find.text('Teks Besar (Mode Lapangan)'), findsOneWidget);
+      expect(find.text('Pengaturan Lanjutan & Pengembang'), findsOneWidget);
+      // Panel API Key harus terlipat secara default agar tidak membingungkan petani
+      expect(find.text('GEMINI_API_KEY'), findsNothing);
+    });
+
+    testWidgets('MetricProgressCard tetap menampilkan metrik ms & label keyakinan ramah petani',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(1.35)),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                padding: EdgeInsets.all(16),
+                child: MetricProgressCard(
+                  severity: SeverityLevel.moderate,
+                  title: 'Bercak Daun Sigatoka Hitam',
+                  subtitle: 'Pseudocercospora fijiensis',
+                  infectedAreaPercentage: 9.4,
+                  confidencePercentage: 93.2,
+                  inferenceTimeMs: 245,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('245 ms'), findsOneWidget);
+      expect(find.text('Infeksi Sedang'), findsOneWidget);
+      expect(find.text('Sangat yakin · 93.2%'), findsOneWidget);
+      expect(find.text('Luas Bercak Daun'), findsOneWidget);
     });
   });
 }
