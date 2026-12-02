@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../core/security/auth_validators.dart';
+import '../core/theme/app_theme.dart';
 
-/// Indikator kekuatan kata sandi secara real-time dengan checklist syarat OWASP.
+/// Indikator kekuatan kata sandi secara real-time yang ramah petani
+/// (menjelaskan secara jujur bahwa cukup 3 dari 4 variasi karakter).
 class PasswordStrengthMeter extends StatelessWidget {
   final PasswordStrengthReport report;
   final bool visible;
@@ -17,6 +19,7 @@ class PasswordStrengthMeter extends StatelessWidget {
     if (!visible) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final level = report.level;
+    final levelColor = AppColors.adaptiveStatusColor(context, level.color);
 
     return Container(
       margin: const EdgeInsets.only(top: 10),
@@ -44,9 +47,9 @@ class PasswordStrengthMeter extends StatelessWidget {
               Text(
                 level.label,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: level.color,
+                  color: levelColor,
                 ),
               ),
             ],
@@ -56,23 +59,29 @@ class PasswordStrengthMeter extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
               value: level.progress,
-              minHeight: 6,
+              minHeight: 7,
               backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              color: level.color,
+              color: levelColor,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          Text(
+            'Minimal 8 karakter dengan gabungan 3 jenis (contoh: Pisang2026):',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 12.2,
+            ),
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 12,
             runSpacing: 6,
             children: [
-              _RuleChip(ok: report.hasMinLength, label: 'Min. 8 karakter'),
-              _RuleChip(
-                ok: report.hasUppercase && report.hasLowercase,
-                label: 'Huruf besar & kecil',
-              ),
+              _RuleChip(ok: report.hasMinLength, label: 'Min. 8 huruf'),
+              _RuleChip(ok: report.hasUppercase, label: 'Huruf besar (A–Z)'),
+              _RuleChip(ok: report.hasLowercase, label: 'Huruf kecil (a–z)'),
               _RuleChip(ok: report.hasDigit, label: 'Angka (0–9)'),
-              _RuleChip(ok: report.hasSpecialChar, label: 'Simbol (!@#...)'),
+              _RuleChip(ok: report.hasSpecialChar, label: 'Simbol (opsional)'),
             ],
           ),
           if (!report.isNotCommonPassword) ...[
@@ -101,20 +110,25 @@ class _RuleChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = ok ? const Color(0xFF1E7E4A) : Colors.grey.shade600;
+    final theme = Theme.of(context);
+    final color = ok
+        ? AppColors.successOnSurface(context)
+        : theme.colorScheme.onSurfaceVariant;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
-          ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-          size: 14,
+          ok
+              ? Icons.check_circle_rounded
+              : Icons.radio_button_unchecked_rounded,
+          size: 15,
           color: color,
         ),
         const SizedBox(width: 4),
         Text(
           label,
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: 12.2,
             fontWeight: ok ? FontWeight.w700 : FontWeight.w500,
             color: color,
           ),
@@ -130,21 +144,22 @@ class _WarningText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final errColor = AppColors.errorOnSurface(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(
+        Icon(
           Icons.warning_amber_rounded,
-          size: 15,
-          color: Color(0xFFDC2626),
+          size: 16,
+          color: errColor,
         ),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
             message,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: Color(0xFFDC2626),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: errColor,
               fontWeight: FontWeight.w600,
             ),
           ),

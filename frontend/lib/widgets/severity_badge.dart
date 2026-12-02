@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
 import '../models/segmentation_result.dart';
 
 class SeverityBadge extends StatelessWidget {
@@ -13,33 +14,38 @@ class SeverityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = AppColors.adaptiveStatusColor(context, severity.color);
+    final bg = AppColors.adaptiveStatusBg(
+      context,
+      severity.backgroundColor,
+      severity.color,
+    );
+
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 12,
+        horizontal: compact ? 9 : 12,
         vertical: compact ? 4 : 6,
       ),
       decoration: BoxDecoration(
-        color: severity.backgroundColor,
+        color: bg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: severity.color.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: fg.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             severity.icon,
-            size: compact ? 14 : 16,
-            color: severity.color,
+            size: compact ? 15 : 17,
+            color: fg,
           ),
           const SizedBox(width: 6),
           Text(
             severity.label,
             style: TextStyle(
-              fontSize: compact ? 11 : 13,
+              fontSize: compact ? 12 : 13.5,
               fontWeight: FontWeight.w700,
-              color: severity.color,
+              color: fg,
             ),
           ),
         ],

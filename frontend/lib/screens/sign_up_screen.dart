@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/security/auth_validators.dart';
+import '../core/theme/app_theme.dart';
 import '../services/auth_repository.dart';
 import '../widgets/password_strength_meter.dart';
 
@@ -56,7 +57,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (!_acceptedPrivacy) {
       setState(() {
         _errorMessage =
-            'Harap setujui Kebijakan Privasi & Ketentuan Penggunaan terlebih dahulu.';
+            'Harap centang persetujuan Kebijakan Privasi terlebih dahulu.';
       });
       return;
     }
@@ -113,17 +114,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 12),
               const Text(
-                '1. Keamanan Akun Lokal: Kata sandi Anda dienkripsi satu arah '
-                'memakai PBKDF2-HMAC-SHA256 dengan salt acak unik per akun dan '
-                'tidak pernah disimpan dalam teks polos.\n\n'
-                '2. Isolasi Data: Riwayat pemindaian daun di SQLite lokal '
-                'dipisahkan berdasarkan akun aktif agar data antar pengguna '
-                'tidak tercampur.\n\n'
-                '3. Pemrosesan Gambar AI: Segmentasi U-Net berjalan 100% di '
-                'perangkat Anda (offline). Saat online dan API Key Gemini aktif, '
-                'gambar daun terkompresi dikirim melalui HTTPS untuk analisis '
-                'diagnosis penyakit tanaman.',
-                style: TextStyle(fontSize: 13.5, height: 1.55),
+                '1. Keamanan Akun: Kata sandi Anda diamankan secara terenkripsi '
+                'di dalam perangkat dan tidak pernah disimpan dalam bentuk teks terbuka.\n\n'
+                '2. Privasi Catatan Kebun: Riwayat foto dan catatan pemindaian daun '
+                'dipisahkan per akun sehingga data Anda tidak tercampur dengan pengguna lain.\n\n'
+                '3. Pemrosesan Foto Daun: Deteksi bercak daun berjalan 100% di HP Anda '
+                'tanpa internet. Saat internet aktif, foto daun hanya dipakai untuk '
+                'membantu identifikasi jenis penyakit dan saran penanganan.',
+                style: TextStyle(fontSize: 14, height: 1.55),
               ),
               const SizedBox(height: 18),
               FilledButton(
@@ -141,6 +139,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final passwordText = _passwordController.text;
+    final errBg = AppColors.errorSurface(context);
+    final errFg = AppColors.errorOnSurface(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -163,8 +163,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Riwayat pemindaian daun pisang Anda tersimpan rapi dan aman per akun.',
-                    style: theme.textTheme.bodySmall?.copyWith(
+                    'Simpan riwayat pemeriksaan daun dan jadwal perawatan kebun pisang Anda dengan rapi.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       height: 1.45,
                     ),
@@ -175,27 +175,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEE2E2),
+                        color: errBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: const Color(0xFFDC2626).withValues(alpha: 0.35),
+                          color: errFg.withValues(alpha: 0.35),
                         ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline_rounded,
-                            color: Color(0xFFDC2626),
+                            color: errFg,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: const TextStyle(
-                                fontSize: 13,
+                              style: TextStyle(
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFFDC2626),
+                                color: errFg,
                               ),
                             ),
                           ),
@@ -242,7 +242,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 labelText: 'Username',
                                 hintText: 'Contoh: budi_tani',
                                 helperText:
-                                    '3–30 karakter (huruf, angka, titik, atau garis bawah)',
+                                    'Tanpa spasi (huruf, angka, titik, atau _)',
                                 prefixIcon: Icon(Icons.alternate_email_rounded),
                               ),
                               validator: AuthValidators.validateUsername,
@@ -281,6 +281,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               onChanged: (_) => setState(() {}),
                               decoration: InputDecoration(
                                 labelText: 'Kata Sandi',
+                                hintText: 'Contoh: Pisang2026',
                                 prefixIcon:
                                     const Icon(Icons.lock_outline_rounded),
                                 suffixIcon: IconButton(
@@ -429,8 +430,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed:
-                            _isSubmitting ? null : () => Navigator.of(context).pop(),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => Navigator.of(context).pop(),
                         child: const Text(
                           'Masuk',
                           style: TextStyle(fontWeight: FontWeight.w700),

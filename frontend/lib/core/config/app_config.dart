@@ -33,6 +33,7 @@ class AppConfig {
 
   static const String _prefGeminiKey = 'prototype_gemini_api_key';
   static const String _prefDarkMode = 'app_dark_mode';
+  static const String _prefLargeTextMode = 'app_large_text_mode';
 
   /// Urutan fallback model Gemini (diurutkan dari yang tercepat untuk UX instan).
   static const List<GeminiModelSpec> geminiModels = [
@@ -92,6 +93,16 @@ class AppConfig {
   static Future<void> setDarkMode(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefDarkMode, enabled);
+  }
+
+  static Future<bool> getLargeTextMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_prefLargeTextMode) ?? false;
+  }
+
+  static Future<void> setLargeTextMode(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefLargeTextMode, enabled);
   }
 }
 

@@ -6,12 +6,8 @@ import '../models/auth_user.dart';
 import '../services/auth_repository.dart';
 import 'sign_up_screen.dart';
 
-/// Halaman Sign-In wajib (tanpa Mode Tamu) dengan login via Username atau Email.
-///
-/// Kontrol keamanan UI:
-/// - Pesan error generik (anti Account Enumeration).
-/// - Penghitung mundur real-time saat brute-force lockout aktif.
-/// - Field sandi menonaktifkan autocorrect, suggestions, dan copy selection.
+/// Halaman Sign-In wajib (tanpa Mode Tamu) dengan login via Username atau Email,
+/// menggunakan bahasa sederhana & hangat bagi petani pisang.
 class SignInScreen extends StatefulWidget {
   final AuthRepository authRepository;
   final ValueChanged<AuthUser> onAuthenticated;
@@ -138,18 +134,16 @@ class _SignInScreenState extends State<SignInScreen> {
         icon: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
         title: const Text('Lupa Kata Sandi?'),
         content: const Text(
-          'Saat ini aplikasi berjalan dalam mode Prototipe Local Secure Auth '
-          '(tanpa server email). Demi keamanan, kata sandi Anda disimpan dalam '
-          'bentuk hash terenkripsi satu arah (PBKDF2-SHA256) sehingga tidak dapat '
-          'dilihat kembali.\n\n'
-          'Fitur kirim tautan reset sandi via email akan aktif otomatis saat '
-          'aplikasi dimigrasi ke Firebase Authentication pada tahap rilis publik.',
+          'Saat ini akun disimpan secara aman di dalam HP Anda (mode offline) '
+          'sehingga kata sandi tidak dapat dilihat kembali maupun dikirim lewat email.\n\n'
+          'Jika lupa kata sandi, Anda dapat mendaftar akun baru dengan username lain, '
+          'atau mengganti kata sandi di menu Pengaturan setelah berhasil masuk.',
           style: TextStyle(height: 1.5),
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             child: const Text('Mengerti'),
           ),
         ],
@@ -168,6 +162,8 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLocked = _lockoutSecondsLeft > 0;
+    final errBg = AppColors.errorSurface(context);
+    final errFg = AppColors.errorOnSurface(context);
 
     return Scaffold(
       body: SafeArea(
@@ -206,7 +202,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   Text(
                     'Masuk ke LeafScan',
                     textAlign: TextAlign.center,
@@ -217,7 +213,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Deteksi penyakit daun pisang secara aman dan terisolasi per akun.',
+                    'Pantau kesehatan daun dan riwayat kebun pisang Anda langsung dari HP.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -225,34 +221,31 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
 
                   // Banner Lockout Brute-Force
                   if (isLocked) ...[
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.severeBg,
+                        color: errBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: AppColors.severe.withValues(alpha: 0.4),
+                          color: errFg.withValues(alpha: 0.4),
                         ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.timer_outlined,
-                            color: AppColors.severe,
-                          ),
+                          Icon(Icons.timer_outlined, color: errFg),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               'Terlalu banyak percobaan gagal. Silakan tunggu '
                               '${_formatCountdown(_lockoutSecondsLeft)} sebelum mencoba lagi.',
-                              style: const TextStyle(
-                                fontSize: 13,
+                              style: TextStyle(
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.severe,
+                                color: errFg,
                                 height: 1.4,
                               ),
                             ),
@@ -268,27 +261,27 @@ class _SignInScreenState extends State<SignInScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.severeBg,
+                        color: errBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: AppColors.severe.withValues(alpha: 0.35),
+                          color: errFg.withValues(alpha: 0.35),
                         ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline_rounded,
-                            color: AppColors.severe,
+                            color: errFg,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: const TextStyle(
-                                fontSize: 13,
+                              style: TextStyle(
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.severe,
+                                color: errFg,
                               ),
                             ),
                           ),
@@ -320,7 +313,7 @@ class _SignInScreenState extends State<SignInScreen> {
                               ],
                               decoration: const InputDecoration(
                                 labelText: 'Username atau Email',
-                                hintText: 'contoh: budi.tani atau budi@email.com',
+                                hintText: 'contoh: budi_tani atau budi@email.com',
                                 prefixIcon: Icon(Icons.person_outline_rounded),
                               ),
                               validator: AuthValidators.validateSignInIdentifier,
@@ -338,7 +331,8 @@ class _SignInScreenState extends State<SignInScreen> {
                               onFieldSubmitted: (_) => _submitSignIn(),
                               decoration: InputDecoration(
                                 labelText: 'Kata Sandi',
-                                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                prefixIcon:
+                                    const Icon(Icons.lock_outline_rounded),
                                 suffixIcon: IconButton(
                                   tooltip: _obscurePassword
                                       ? 'Tampilkan kata sandi'
@@ -370,8 +364,9 @@ class _SignInScreenState extends State<SignInScreen> {
                             ),
                             const SizedBox(height: 8),
                             FilledButton(
-                              onPressed:
-                                  (_isSubmitting || isLocked) ? null : _submitSignIn,
+                              onPressed: (_isSubmitting || isLocked)
+                                  ? null
+                                  : _submitSignIn,
                               child: _isSubmitting
                                   ? const SizedBox(
                                       width: 22,
@@ -389,7 +384,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
                   // Navigasi ke Sign-Up
                   Wrap(
@@ -412,21 +407,21 @@ class _SignInScreenState extends State<SignInScreen> {
                     ],
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
-                  // Badge Keamanan
+                  // Badge Keamanan dalam bahasa sederhana
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         Icons.verified_user_outlined,
-                        size: 15,
+                        size: 16,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'Enkripsi PBKDF2-SHA256 & Keystore Perangkat',
+                          'Data akun & catatan kebun tersimpan aman di HP Anda',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
