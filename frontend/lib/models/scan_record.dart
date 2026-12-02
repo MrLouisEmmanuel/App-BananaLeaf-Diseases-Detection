@@ -23,6 +23,8 @@ class ScanRecord {
   final bool isOfflineFallback;
   final int inferenceTimeMs;
   final String farmerNote;
+  final List<int> completedSteps;
+  final DateTime? followUpDate;
 
   const ScanRecord({
     this.id,
@@ -44,7 +46,21 @@ class ScanRecord {
     required this.isOfflineFallback,
     required this.inferenceTimeMs,
     this.farmerNote = '',
+    this.completedSteps = const [],
+    this.followUpDate,
   });
+
+  /// True jika tanggal cek ulang sudah tiba atau lewat hari ini.
+  bool get isFollowUpDue {
+    if (followUpDate == null) return false;
+    final now = DateTime.now();
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+    return !followUpDate!.isAfter(todayEnd);
+  }
+
+  /// True jika semua langkah penanganan sudah dicentang selesai.
+  bool get isTreatmentComplete =>
+      solutions.isNotEmpty && completedSteps.length >= solutions.length;
 
   ScanRecord copyWith({
     int? id,
@@ -57,6 +73,9 @@ class ScanRecord {
     String? modelUsed,
     bool? isOfflineFallback,
     String? farmerNote,
+    List<int>? completedSteps,
+    DateTime? followUpDate,
+    bool clearFollowUpDate = false,
   }) {
     return ScanRecord(
       id: id ?? this.id,
@@ -78,6 +97,9 @@ class ScanRecord {
       isOfflineFallback: isOfflineFallback ?? this.isOfflineFallback,
       inferenceTimeMs: inferenceTimeMs,
       farmerNote: farmerNote ?? this.farmerNote,
+      completedSteps: completedSteps ?? this.completedSteps,
+      followUpDate:
+          clearFollowUpDate ? null : (followUpDate ?? this.followUpDate),
     );
   }
 
@@ -115,6 +137,8 @@ class ScanRecord {
       'is_offline_fallback': isOfflineFallback ? 1 : 0,
       'inference_time_ms': inferenceTimeMs,
       'farmer_note': farmerNote,
+      'completed_steps_json': jsonEncode(completedSteps),
+      'follow_up_date': followUpDate?.toIso8601String(),
     };
   }
 
@@ -129,6 +153,27 @@ class ScanRecord {
       } catch (_) {}
       return const [];
     }
+
+    List<int> decodeIntList(dynamic raw) {
+      if (raw is! String || raw.isEmpty) return const [];
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          return decoded
+              .map((e) => e is int ? e : int.tryParse(e.toString()))
+              .whereType<int>()
+              .toSet()
+              .toList()
+            ..sort();
+        }
+      } catch (_) {}
+      return const [];
+    }
+
+    final rawFollowUp = map['follow_up_date']?.toString();
+    final parsedFollowUp = (rawFollowUp != null && rawFollowUp.isNotEmpty)
+        ? DateTime.tryParse(rawFollowUp)
+        : null;
 
     return ScanRecord(
       id: map['id'] as int?,
@@ -153,6 +198,8 @@ class ScanRecord {
       isOfflineFallback: (map['is_offline_fallback'] as int? ?? 0) == 1,
       inferenceTimeMs: (map['inference_time_ms'] as num? ?? 0).toInt(),
       farmerNote: map['farmer_note']?.toString() ?? '',
+      completedSteps: decodeIntList(map['completed_steps_json']),
+      followUpDate: parsedFollowUp,
     );
   }
 }

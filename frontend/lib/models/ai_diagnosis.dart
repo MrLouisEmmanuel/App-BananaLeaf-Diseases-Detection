@@ -74,8 +74,8 @@ class AiDiagnosis {
         diseaseName: 'Daun Pisang Sehat',
         scientificName: 'Musa spp. (Kondisi Normal)',
         description:
-            'Pemindaian offline U-Net menunjukkan luas bercak di bawah 1% (${infectedAreaPercentage.toStringAsFixed(2)}%). '
-            'Daun terlihat sehat tanpa indikasi serangan jamur atau bakteri yang signifikan.$reasonSuffix',
+            'Pemindaian lokal di HP menunjukkan luas bercak di bawah 1% (${infectedAreaPercentage.toStringAsFixed(2)}%). '
+            'Daun terlihat sehat tanpa tanda serangan jamur atau bakteri yang berarti.$reasonSuffix',
         solutions: const [
           'Lanjutkan pemupukan berimbang (NPK + kompos/pupuk kandang matang) sesuai umur tanaman.',
           'Jaga kebersihan sekitar rumpun pisang dari gulma dan sisa daun kering.',
@@ -96,10 +96,10 @@ class AiDiagnosis {
       diseaseName: 'Indikasi Penyakit Daun (Mode Offline)',
       scientificName: 'Perlu konfirmasi online / PPL',
       description:
-          'Model U-Net on-device mendeteksi area bercak sebesar **${infectedAreaPercentage.toStringAsFixed(2)}%** '
-          'yang ditandai warna merah pada gambar. Hubungkan ke internet dan tekan **"Analisis Gemini AI"** '
-          'untuk identifikasi jenis penyakit spesifik (misal Sigatoka Hitam, Sigatoka Kuning, atau Bercak Cordana), '
-          'atau bandingkan langsung di menu **Katalog Penyakit**.$reasonSuffix',
+          'Pemindaian lokal mendeteksi area bercak sebesar **${infectedAreaPercentage.toStringAsFixed(2)}%** '
+          'yang ditandai warna merah pada gambar. Saat sinyal tersedia, tekan **"Analisis Online"** '
+          'untuk mengetahui jenis penyakit lebih spesifik (misal Sigatoka Hitam, Sigatoka Kuning, atau Bercak Cordana), '
+          'atau cocokkan gejalanya di **Katalog Penyakit**.$reasonSuffix',
       solutions: const [
         'Pangkas bagian daun yang berbercak parah (lebih dari 50% rusak) menggunakan pisau bersih.',
         'Kumpulkan daun hasil pangkasan lalu bakar atau kubur jauh dari area kebun agar spora tidak menyebar.',

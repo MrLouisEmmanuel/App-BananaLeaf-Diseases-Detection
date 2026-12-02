@@ -6,16 +6,25 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/ai_diagnosis.dart';
 import '../models/scan_record.dart';
+import '../models/segmentation_result.dart';
 
 class HistoryStats {
   final int totalScans;
   final int healthyCount;
   final int diseasedCount;
+  final int severeCount;
+  final int pendingOfflineCount;
+  final int followUpScheduledCount;
+  final int dueFollowUpCount;
 
   const HistoryStats({
     required this.totalScans,
     required this.healthyCount,
     required this.diseasedCount,
+    this.severeCount = 0,
+    this.pendingOfflineCount = 0,
+    this.followUpScheduledCount = 0,
+    this.dueFollowUpCount = 0,
   });
 }
 
@@ -29,7 +38,7 @@ class HistoryDatabaseService {
   static final HistoryDatabaseService instance = HistoryDatabaseService();
 
   static const String _dbName = 'leafscan_history.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
   static const String _tableName = 'scan_records';
 
   final String? customDbPath;
@@ -68,7 +77,9 @@ class HistoryDatabaseService {
               model_used TEXT NOT NULL,
               is_offline_fallback INTEGER NOT NULL DEFAULT 0,
               inference_time_ms INTEGER NOT NULL DEFAULT 0,
-              farmer_note TEXT NOT NULL DEFAULT ''
+              farmer_note TEXT NOT NULL DEFAULT '',
+              completed_steps_json TEXT NOT NULL DEFAULT '[]',
+              follow_up_date TEXT
             )
           ''');
         },
@@ -76,6 +87,14 @@ class HistoryDatabaseService {
           if (oldVersion < 2) {
             await db.execute(
               "ALTER TABLE $_tableName ADD COLUMN user_id TEXT NOT NULL DEFAULT ''",
+            );
+          }
+          if (oldVersion < 3) {
+            await db.execute(
+              "ALTER TABLE $_tableName ADD COLUMN completed_steps_json TEXT NOT NULL DEFAULT '[]'",
+            );
+            await db.execute(
+              'ALTER TABLE $_tableName ADD COLUMN follow_up_date TEXT',
             );
           }
         },
@@ -139,6 +158,27 @@ class HistoryDatabaseService {
     );
   }
 
+  Future<void> updateCompletedSteps(int id, List<int> completedSteps) async {
+    final db = await database;
+    final uniqueSorted = completedSteps.toSet().toList()..sort();
+    await db.update(
+      _tableName,
+      {'completed_steps_json': jsonEncode(uniqueSorted)},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updateFollowUpDate(int id, DateTime? followUpDate) async {
+    final db = await database;
+    await db.update(
+      _tableName,
+      {'follow_up_date': followUpDate?.toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<ScanRecord?> getRecordById(int id) async {
     final db = await database;
     final rows = await db.query(
@@ -166,10 +206,24 @@ class HistoryDatabaseService {
     final records = await getAllRecords(userId: userId);
     final healthy = records.where((r) => r.isHealthy && r.isBananaLeaf).length;
     final diseased = records.where((r) => !r.isHealthy && r.isBananaLeaf).length;
+    final severe = records
+        .where((r) => r.isBananaLeaf && r.severity == SeverityLevel.severe)
+        .length;
+    final pendingOffline = records
+        .where((r) => !r.isHealthy && r.isBananaLeaf && r.isOfflineFallback)
+        .length;
+    final followUpScheduled =
+        records.where((r) => r.followUpDate != null).length;
+    final dueFollowUp = records.where((r) => r.isFollowUpDue).length;
+
     return HistoryStats(
       totalScans: records.length,
       healthyCount: healthy,
       diseasedCount: diseased,
+      severeCount: severe,
+      pendingOfflineCount: pendingOffline,
+      followUpScheduledCount: followUpScheduled,
+      dueFollowUpCount: dueFollowUp,
     );
   }
 
