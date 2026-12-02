@@ -7,14 +7,18 @@ import '../services/ai_diagnosis_service.dart';
 import '../services/auth_repository.dart';
 import '../widgets/password_strength_meter.dart';
 
-/// Layar Pengaturan untuk Profil Akun (Ubah Sandi & Logout),
-/// konfigurasi API Key Prototipe (Opsi B3), tema gelap/terang, dan info arsitektur.
+/// Layar Pengaturan yang bersih & ramah petani:
+/// - Profil Akun (Ubah Sandi & Keluar)
+/// - Kenyamanan Tampilan Lapangan (Mode Gelap & Mode Teks Besar Outdoor)
+/// - Panel Pengembang & API Key terlipat rapi di bawah "Pengaturan Lanjutan"
 class SettingsScreen extends StatefulWidget {
   final AuthUser currentUser;
   final AuthRepository authRepository;
   final AiDiagnosisService aiService;
   final bool isDarkMode;
   final ValueChanged<bool> onThemeChanged;
+  final bool isLargeTextMode;
+  final ValueChanged<bool> onLargeTextChanged;
   final Future<void> Function() onSignOut;
 
   const SettingsScreen({
@@ -24,6 +28,8 @@ class SettingsScreen extends StatefulWidget {
     required this.aiService,
     required this.isDarkMode,
     required this.onThemeChanged,
+    this.isLargeTextMode = false,
+    required this.onLargeTextChanged,
     required this.onSignOut,
   });
 
@@ -70,10 +76,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        behavior: SnackBarBehavior.floating,
         content: Text(
           isOverride
               ? 'API Key Gemini tersimpan lokal di perangkat.'
-              : 'API Key lokal dihapus (kembali ke --dart-define).',
+              : 'API Key lokal dihapus (kembali ke pengaturan bawaan).',
         ),
       ),
     );
@@ -108,7 +115,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (changed == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Kata sandi berhasil diperbarui dan token sesi dirotasi.'),
+          behavior: SnackBarBehavior.floating,
+          content: Text('Kata sandi berhasil diperbarui.'),
         ),
       );
     }
@@ -118,11 +126,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        icon: const Icon(Icons.logout_rounded, color: AppColors.severe),
+        icon: Icon(
+          Icons.logout_rounded,
+          color: AppColors.errorOnSurface(context),
+        ),
         title: const Text('Keluar dari Akun?'),
         content: Text(
-          'Sesi akun "${widget.currentUser.username}" akan dihapus dari perangkat. '
-          'Riwayat scan Anda tetap tersimpan aman dan muncul lagi saat masuk kembali.',
+          'Sesi akun "${widget.currentUser.username}" akan ditutup di perangkat ini. '
+          'Riwayat scan kebun Anda tetap tersimpan aman dan muncul lagi saat masuk kembali.',
         ),
         actions: [
           TextButton(
@@ -132,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 42),
+              minimumSize: const Size(0, 44),
               backgroundColor: AppColors.severe,
             ),
             child: const Text('Keluar'),
@@ -159,7 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          // Kartu Profil Akun Pengguna
+          // 1. Kartu Profil Akun Petani
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -195,7 +206,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               '@${user.username}',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
@@ -218,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           icon: const Icon(Icons.lock_reset_rounded, size: 18),
                           label: const Text('Ubah Sandi'),
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 44),
+                            minimumSize: const Size(0, 48),
                           ),
                         ),
                       ),
@@ -226,18 +237,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Expanded(
                         child: FilledButton.tonalIcon(
                           onPressed: _confirmSignOut,
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.logout_rounded,
                             size: 18,
-                            color: AppColors.severe,
+                            color: AppColors.errorOnSurface(context),
                           ),
-                          label: const Text(
+                          label: Text(
                             'Keluar',
-                            style: TextStyle(color: AppColors.severe),
+                            style: TextStyle(
+                              color: AppColors.errorOnSurface(context),
+                            ),
                           ),
                           style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 44),
-                            backgroundColor: AppColors.severeBg,
+                            minimumSize: const Size(0, 48),
+                            backgroundColor: AppColors.errorSurface(context),
                           ),
                         ),
                       ),
@@ -250,234 +263,236 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 16),
 
-          // Tampilan
+          // 2. Kenyamanan Tampilan Lapangan (Teks Besar & Mode Gelap)
           Card(
-            child: SwitchListTile(
-              title: const Text(
-                'Mode Gelap (Dark Mode)',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text('Sesuaikan kenyamanan tampilan layar'),
-              secondary: Icon(
-                widget.isDarkMode
-                    ? Icons.dark_mode_rounded
-                    : Icons.light_mode_rounded,
-              ),
-              value: widget.isDarkMode,
-              onChanged: widget.onThemeChanged,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+                  child: Text(
+                    'Kenyamanan Tampilan di Kebun',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                SwitchListTile(
+                  title: const Text(
+                    'Teks Besar (Mode Lapangan)',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Perbesar ukuran tulisan agar lebih nyaman dibaca di bawah matahari',
+                  ),
+                  secondary: const Icon(Icons.format_size_rounded),
+                  value: widget.isLargeTextMode,
+                  onChanged: widget.onLargeTextChanged,
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  title: const Text(
+                    'Mode Gelap (Dark Mode)',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Lebih nyaman di mata saat dipakai di tempat teduh atau malam hari',
+                  ),
+                  secondary: Icon(
+                    widget.isDarkMode
+                        ? Icons.dark_mode_rounded
+                        : Icons.light_mode_rounded,
+                  ),
+                  value: widget.isDarkMode,
+                  onChanged: widget.onThemeChanged,
+                ),
+              ],
             ),
           ),
 
           const SizedBox(height: 16),
 
-          // Konfigurasi Gemini API Key (Opsi B3 Prototipe)
+          // 3. Panel Pengembang & API Key (Terlipat rapi agar tidak membingungkan petani)
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.key_rounded,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Konfigurasi Gemini AI (Prototipe B3)',
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 6,
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+              leading: Icon(
+                Icons.tune_rounded,
+                color: theme.colorScheme.primary,
+              ),
+              title: Text(
+                'Pengaturan Lanjutan & Pengembang',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                'Konfigurasi kunci layanan AI & info teknis aplikasi',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              children: [
+                const Divider(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Konfigurasi Gemini AI (Prototipe B3)',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'API Key disimpan lokal di perangkat (tidak masuk Git). '
-                    'Anda juga dapat menyuntikkannya saat build dengan '
-                    '--dart-define=GEMINI_API_KEY=...',
-                    style: theme.textTheme.bodySmall?.copyWith(
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Kunci API disimpan lokal di perangkat (tidak masuk Git) atau disuntikkan saat build dengan --dart-define=GEMINI_API_KEY=...',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _apiKeyController,
+                  obscureText: _obscureKey,
+                  decoration: InputDecoration(
+                    labelText: 'GEMINI_API_KEY',
+                    hintText: 'AQ.xxxx atau AIzaSyxxxx',
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscureKey
+                            ? Icons.visibility_rounded
+                            : Icons.visibility_off_rounded,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscureKey = !_obscureKey),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 15,
                       color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.45,
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _apiKeyController,
-                    obscureText: _obscureKey,
-                    decoration: InputDecoration(
-                      labelText: 'GEMINI_API_KEY',
-                      hintText: 'AQ.xxxx atau AIzaSyxxxx',
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscureKey
-                              ? Icons.visibility_rounded
-                              : Icons.visibility_off_rounded,
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _hasLocalOverride
+                            ? 'Sumber aktif: Pengaturan Lokal Perangkat'
+                            : hasCompileTimeKey
+                                ? 'Sumber aktif: Build --dart-define'
+                                : 'Belum ada API Key aktif (tetap jalan offline dengan deteksi lokal)',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        onPressed: () =>
-                            setState(() => _obscureKey = !_obscureKey),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          _hasLocalOverride
-                              ? 'Sumber aktif: Pengaturan Lokal Perangkat'
-                              : hasCompileTimeKey
-                                  ? 'Sumber aktif: Build --dart-define'
-                                  : 'Belum ada API Key aktif (aplikasi tetap berjalan offline dengan U-Net)',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _saveApiKey,
-                          icon: const Icon(Icons.save_rounded, size: 18),
-                          label: const Text('Simpan Key'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _isTesting ? null : _testConnection,
-                          icon: _isTesting
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.wifi_tethering_rounded, size: 18),
-                          label: const Text('Tes Koneksi'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_lastCheck != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: _lastCheck!.success
-                            ? const Color(0xFFDDF5E6)
-                            : const Color(0xFFFEE2E2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _lastCheck!.success
-                                ? Icons.check_circle_rounded
-                                : Icons.error_outline_rounded,
-                            color: _lastCheck!.success
-                                ? const Color(0xFF1E7E4A)
-                                : const Color(0xFFDC2626),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _lastCheck!.message,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: _lastCheck!.success
-                                    ? const Color(0xFF1E7E4A)
-                                    : const Color(0xFFDC2626),
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                   ],
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Informasi Arsitektur & Catatan Keamanan
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.architecture_rounded,
-                        color: theme.colorScheme.primary,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _saveApiKey,
+                        icon: const Icon(Icons.save_rounded, size: 18),
+                        label: const Text('Simpan Key'),
                       ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Arsitektur LeafScan v2.1',
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _isTesting ? null : _testConnection,
+                        icon: _isTesting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(
+                                Icons.wifi_tethering_rounded,
+                                size: 18,
+                              ),
+                        label: const Text('Tes Koneksi'),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
+                if (_lastCheck != null) ...[
                   const SizedBox(height: 12),
-                  const _InfoRow(
-                    label: 'Autentikasi',
-                    value: 'Local Secure Auth (PBKDF2-SHA256 + Keystore)',
-                  ),
-                  const _InfoRow(
-                    label: 'Segmentasi Daun',
-                    value: 'U-Net TFLite FP16 (On-Device, 14.8 MB)',
-                  ),
-                  const _InfoRow(
-                    label: 'Input Model',
-                    value: 'RGB 224×224 (Sesuai Training)',
-                  ),
-                  const _InfoRow(
-                    label: 'Ambang Infeksi',
-                    value: '≥ ${AppConfig.areaThresholdPercent}% area frame',
-                  ),
-                  const _InfoRow(
-                    label: 'Diagnosis AI',
-                    value: 'Gemini REST API (Opsi B3 · Siap migrasi B1)',
-                  ),
-                  const _InfoRow(
-                    label: 'Penyimpanan Riwayat',
-                    value: 'SQLite Lokal Terisolasi per Akun',
-                  ),
-                  const Divider(height: 24),
-                  Text(
-                    'Catatan Rilis Publik: Sebelum publikasi ke Google Play / App Store, '
-                    'tukar AuthRepository ke Firebase Authentication dan AiDiagnosisService ke '
-                    'Firebase AI Logic + Firebase App Check (Opsi B1).',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.45,
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _lastCheck!.success
+                          ? AppColors.successSurface(context)
+                          : AppColors.errorSurface(context),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _lastCheck!.success
+                              ? Icons.check_circle_rounded
+                              : Icons.error_outline_rounded,
+                          color: _lastCheck!.success
+                              ? AppColors.successOnSurface(context)
+                              : AppColors.errorOnSurface(context),
+                          size: 19,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _lastCheck!.message,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: _lastCheck!.success
+                                  ? AppColors.successOnSurface(context)
+                                  : AppColors.errorOnSurface(context),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-              ),
+                const Divider(height: 28),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Info Teknis LeafScan v2.2',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const _InfoRow(
+                  label: 'Segmentasi Lokal',
+                  value: 'U-Net TFLite FP16 (RGB 224×224)',
+                ),
+                const _InfoRow(
+                  label: 'Ambang Infeksi',
+                  value: '≥ ${AppConfig.areaThresholdPercent}% luas frame',
+                ),
+                const _InfoRow(
+                  label: 'Diagnosis Online',
+                  value: 'Gemini REST API (Opsi B3 · Siap migrasi B1)',
+                ),
+                const _InfoRow(
+                  label: 'Penyimpanan',
+                  value: 'SQLite Lokal Terisolasi per Akun',
+                ),
+              ],
             ),
           ),
         ],
@@ -579,15 +594,15 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.severeBg,
+                    color: AppColors.errorSurface(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     _error!,
-                    style: const TextStyle(
-                      color: AppColors.severe,
+                    style: TextStyle(
+                      color: AppColors.errorOnSurface(context),
                       fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                      fontSize: 13.5,
                     ),
                   ),
                 ),
@@ -707,7 +722,7 @@ class _InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 132,
+            width: 126,
             child: Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(

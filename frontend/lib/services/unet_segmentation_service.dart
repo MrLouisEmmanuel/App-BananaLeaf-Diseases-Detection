@@ -21,25 +21,30 @@ class MaskMetrics {
   });
 }
 
-/// Hasil pengecekan kualitas foto ringan sebelum pemindaian.
+/// Hasil pengecekan kualitas foto ringan sebelum pemindaian (cahaya, ketajaman, resolusi).
 class ImageQualityReport {
   final int width;
   final int height;
   final double meanBrightness; // 0 - 255
+  final double sharpnessScore; // Laplacian variance
   final bool isTooDark;
   final bool isTooBright;
+  final bool isBlurry;
   final bool isLowResolution;
 
   const ImageQualityReport({
     required this.width,
     required this.height,
     required this.meanBrightness,
+    this.sharpnessScore = 100.0,
     required this.isTooDark,
     required this.isTooBright,
+    this.isBlurry = false,
     required this.isLowResolution,
   });
 
-  bool get hasWarning => isTooDark || isTooBright || isLowResolution;
+  bool get hasWarning =>
+      isTooDark || isTooBright || isBlurry || isLowResolution;
 
   String? get warningMessage {
     if (isTooDark) {
@@ -47,6 +52,9 @@ class ImageQualityReport {
     }
     if (isTooBright) {
       return 'Foto terlalu silau/terang. Hindari pantulan matahari langsung pada daun.';
+    }
+    if (isBlurry) {
+      return 'Foto tampak buram atau goyang. Tahan HP lebih stabil agar pola bercak terlihat tajam.';
     }
     if (isLowResolution) {
       return 'Resolusi gambar cukup rendah (${width}x$height px). Gunakan foto yang lebih tajam jika memungkinkan.';
@@ -114,7 +122,7 @@ class UnetSegmentationService {
     }
   }
 
-  /// Evaluasi cepat kualitas foto (kecerahan & resolusi) di Isolate.
+  /// Evaluasi cepat kualitas foto (kecerahan, ketajaman/blur & resolusi) di Isolate.
   static Future<ImageQualityReport> inspectImageQuality(File imageFile) async {
     final bytes = await imageFile.readAsBytes();
     return Isolate.run(() {
@@ -124,39 +132,76 @@ class UnetSegmentationService {
           width: 0,
           height: 0,
           meanBrightness: 128,
+          sharpnessScore: 0,
           isTooDark: false,
           isTooBright: false,
+          isBlurry: false,
           isLowResolution: true,
         );
       }
 
       final oriented = img.bakeOrientation(decoded);
-      final sample = img.copyResize(oriented, width: 64, height: 64);
+      const sampleSize = 128;
+      final sample = img.copyResize(
+        oriented,
+        width: sampleSize,
+        height: sampleSize,
+      );
+
+      final lumaGrid = Float64List(sampleSize * sampleSize);
       double sumLuma = 0;
-      int count = 0;
-      for (final pixel in sample) {
-        final luma = 0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b;
-        sumLuma += luma;
-        count++;
+      for (int y = 0; y < sampleSize; y++) {
+        for (int x = 0; x < sampleSize; x++) {
+          final p = sample.getPixel(x, y);
+          final luma = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b;
+          lumaGrid[y * sampleSize + x] = luma;
+          sumLuma += luma;
+        }
       }
-      final meanBrightness = count > 0 ? sumLuma / count : 128.0;
+      final meanBrightness = sumLuma / (sampleSize * sampleSize);
+
+      // Hitung Laplacian variance pada piksel interior untuk deteksi buram/goyang
+      double sumLap = 0;
+      double sumLapSq = 0;
+      int lapCount = 0;
+      for (int y = 1; y < sampleSize - 1; y++) {
+        final row = y * sampleSize;
+        for (int x = 1; x < sampleSize - 1; x++) {
+          final center = lumaGrid[row + x];
+          final lap = (4.0 * center) -
+              lumaGrid[row + x - 1] -
+              lumaGrid[row + x + 1] -
+              lumaGrid[(y - 1) * sampleSize + x] -
+              lumaGrid[(y + 1) * sampleSize + x];
+          sumLap += lap;
+          sumLapSq += lap * lap;
+          lapCount++;
+        }
+      }
+      final meanLap = lapCount > 0 ? sumLap / lapCount : 0.0;
+      final sharpnessScore =
+          lapCount > 0 ? (sumLapSq / lapCount) - (meanLap * meanLap) : 100.0;
 
       return ImageQualityReport(
         width: oriented.width,
         height: oriented.height,
         meanBrightness: meanBrightness,
+        sharpnessScore: sharpnessScore,
         isTooDark: meanBrightness < 42,
         isTooBright: meanBrightness > 228,
+        isBlurry: sharpnessScore < 28.0,
         isLowResolution: oriented.width < 224 || oriented.height < 224,
       );
     });
   }
 
-  /// Memutar atau memotong foto menjadi kotak tengah (center square) di Isolate.
+  /// Memutar atau memotong foto menjadi kotak 1:1 (posisi geser `cropAlignX/Y` -1..1) di Isolate.
   static Future<Uint8List> transformImageBytes(
     Uint8List sourceBytes, {
     int rotateQuarterTurns = 0,
     bool centerSquareCrop = false,
+    double cropAlignX = 0.0,
+    double cropAlignY = 0.0,
   }) async {
     return Isolate.run(() {
       final decoded = img.decodeImage(sourceBytes);
@@ -171,10 +216,15 @@ class UnetSegmentationService {
       }
 
       if (centerSquareCrop) {
-        final side =
-            processed.width < processed.height ? processed.width : processed.height;
-        final x = (processed.width - side) ~/ 2;
-        final y = (processed.height - side) ~/ 2;
+        final side = processed.width < processed.height
+            ? processed.width
+            : processed.height;
+        final maxX = processed.width - side;
+        final maxY = processed.height - side;
+        final normX = ((cropAlignX.clamp(-1.0, 1.0) + 1.0) * 0.5);
+        final normY = ((cropAlignY.clamp(-1.0, 1.0) + 1.0) * 0.5);
+        final x = (normX * maxX).round().clamp(0, maxX);
+        final y = (normY * maxY).round().clamp(0, maxY);
         processed = img.copyCrop(processed, x: x, y: y, width: side, height: side);
       }
 

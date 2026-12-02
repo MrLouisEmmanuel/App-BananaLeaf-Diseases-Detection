@@ -16,6 +16,8 @@ class AuthGate extends StatefulWidget {
   final HistoryDatabaseService historyDb;
   final bool isDarkMode;
   final ValueChanged<bool> onThemeChanged;
+  final bool isLargeTextMode;
+  final ValueChanged<bool>? onLargeTextChanged;
   final AuthUser? initialUser;
 
   const AuthGate({
@@ -25,6 +27,8 @@ class AuthGate extends StatefulWidget {
     required this.historyDb,
     required this.isDarkMode,
     required this.onThemeChanged,
+    this.isLargeTextMode = false,
+    this.onLargeTextChanged,
     this.initialUser,
   });
 
@@ -118,6 +122,8 @@ class _AuthGateState extends State<AuthGate> {
       historyDb: widget.historyDb,
       isDarkMode: widget.isDarkMode,
       onThemeChanged: widget.onThemeChanged,
+      isLargeTextMode: widget.isLargeTextMode,
+      onLargeTextChanged: widget.onLargeTextChanged ?? (_) {},
       onSignOut: _handleSignOut,
     );
   }
