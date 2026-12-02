@@ -10,8 +10,11 @@ const List<DiseaseInfo> offlineDiseaseCatalog = [
     scientificName: 'Pseudocercospora fijiensis',
     pathogenType: 'Jamur (Fungi)',
     riskLevel: 'Tinggi',
+    isHighRisk: true,
+    category: DiseaseSymptomCategory.leafSpot,
     accentColor: Color(0xFFDC2626),
     icon: Icons.coronavirus_rounded,
+    visualCueCaption: 'Garis cokelat-hitam sejajar urat daun + tepi kuning',
     summary:
         'Penyakit daun pisang paling merusak di daerah tropis lembap. Menurunkan luas fotosintesis dan menyebabkan buah matang dini serta tandan kecil.',
     symptoms: [
@@ -41,8 +44,11 @@ const List<DiseaseInfo> offlineDiseaseCatalog = [
     scientificName: 'Pseudocercospora musae',
     pathogenType: 'Jamur (Fungi)',
     riskLevel: 'Sedang – Tinggi',
+    isHighRisk: true,
+    category: DiseaseSymptomCategory.leafSpot,
     accentColor: Color(0xFFD97706),
     icon: Icons.grain_rounded,
+    visualCueCaption: 'Bercak lonjong cokelat berlingkaran kuning mencolok',
     summary:
         'Mirip Sigatoka Hitam namun berkembang lebih lambat dan biasanya diawali garis kuning pucat di permukaan atas daun tua.',
     symptoms: [
@@ -70,8 +76,11 @@ const List<DiseaseInfo> offlineDiseaseCatalog = [
     scientificName: 'Neocordana musae',
     pathogenType: 'Jamur (Fungi)',
     riskLevel: 'Sedang',
+    isHighRisk: false,
+    category: DiseaseSymptomCategory.leafSpot,
     accentColor: Color(0xFFEA580C),
     icon: Icons.blur_circular_rounded,
+    visualCueCaption: 'Bercak oval bermata konsentris + pita kuning di tepi daun',
     summary:
         'Penyakit jamur sekunder yang sering muncul bersamaan dengan Sigatoka atau pada tepi daun yang terluka karena angin.',
     symptoms: [
@@ -99,8 +108,11 @@ const List<DiseaseInfo> offlineDiseaseCatalog = [
     scientificName: 'Fusarium oxysporum f. sp. cubense (Foc)',
     pathogenType: 'Jamur Tular Tanah',
     riskLevel: 'Sangat Tinggi',
+    isHighRisk: true,
+    category: DiseaseSymptomCategory.wiltYellowing,
     accentColor: Color(0xFFB91C1C),
     icon: Icons.dangerous_rounded,
+    visualCueCaption: 'Daun tua menguning dari pinggir ke tengah lalu patah terkulai',
     summary:
         'Penyakit tular tanah yang menyumbat pembuluh air tanaman. Menguningkan daun dari tepi daun tua lalu menyebar hingga seluruh tanaman layu dan mati.',
     symptoms: [
@@ -129,8 +141,11 @@ const List<DiseaseInfo> offlineDiseaseCatalog = [
     scientificName: 'Ralstonia syzygii subsp. celebesensis',
     pathogenType: 'Bakteri',
     riskLevel: 'Sangat Tinggi',
+    isHighRisk: true,
+    category: DiseaseSymptomCategory.wiltYellowing,
     accentColor: Color(0xFF991B1B),
     icon: Icons.water_drop_rounded,
+    visualCueCaption: 'Daun menguning mendadak & jantung pisang menghitam kering',
     summary:
         'Serangan bakteri pembuluh yang cepat menular melalui serangga pengunjung bunga jantan (jantung pisang) dan pisau pemotong yang tidak steril.',
     symptoms: [
@@ -158,8 +173,11 @@ const List<DiseaseInfo> offlineDiseaseCatalog = [
     scientificName: 'Pestalotiopsis palmarum / P. leprogena',
     pathogenType: 'Jamur (Fungi)',
     riskLevel: 'Rendah – Sedang',
+    isHighRisk: false,
+    category: DiseaseSymptomCategory.leafSpot,
     accentColor: Color(0xFF7C3AED),
     icon: Icons.spa_rounded,
+    visualCueCaption: 'Tepi/ujung daun kering kelabu keputihan dengan garis cokelat',
     summary:
         'Menyebabkan bercak kering keabu-abuan tidak beraturan di tepi atau ujung daun, umumnya menyerang tanaman yang lemah atau kekurangan hara.',
     symptoms: [
@@ -183,8 +201,11 @@ const List<DiseaseInfo> offlineDiseaseCatalog = [
     scientificName: 'Musa spp. (Standar Sehat)',
     pathogenType: 'Kondisi Ideal',
     riskLevel: 'Aman',
+    isHighRisk: false,
+    category: DiseaseSymptomCategory.healthy,
     accentColor: Color(0xFF1E7E4A),
     icon: Icons.verified_rounded,
+    visualCueCaption: 'Hijau segar merata, tulang daun paralel bersih tanpa bercak',
     summary:
         'Daun pisang sehat memiliki warna hijau cerah merata, permukaan bersih tanpa garis cokelat/hitam atau lingkaran kuning, serta pelepah kokoh.',
     symptoms: [
