@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
 import '../models/segmentation_result.dart';
 import 'severity_badge.dart';
 
@@ -22,19 +23,36 @@ class MetricProgressCard extends StatelessWidget {
     this.isBananaLeaf = true,
   });
 
+  String get _confidenceFriendlyLabel {
+    if (confidencePercentage >= 90) return 'Sangat yakin';
+    if (confidencePercentage >= 75) return 'Cukup yakin';
+    return 'Perlu cek ulang foto';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final confidenceProgress = (confidencePercentage / 100.0).clamp(0.0, 1.0);
     final areaProgress = (infectedAreaPercentage / 100.0).clamp(0.0, 1.0);
+    final statusColor = AppColors.adaptiveStatusColor(context, severity.color);
+    final statusBg = AppColors.adaptiveStatusBg(
+      context,
+      severity.backgroundColor,
+      severity.color,
+    );
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            // Header memakai Wrap agar aman dari overflow saat teks diperbesar
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (isBananaLeaf)
                   SeverityBadge(severity: severity)
@@ -45,7 +63,7 @@ class MetricProgressCard extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.amber.shade100,
+                      color: AppColors.warningSurface(context),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -53,27 +71,27 @@ class MetricProgressCard extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.help_outline_rounded,
-                          size: 16,
-                          color: Colors.amber.shade900,
+                          size: 17,
+                          color: AppColors.warningOnSurface(context),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           'Bukan Daun Pisang',
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                            color: Colors.amber.shade900,
+                            color: AppColors.warningOnSurface(context),
                           ),
                         ),
                       ],
                     ),
                   ),
-                const Spacer(),
+                // Metrik kecepatan inferensi (ms) tetap dipertahankan sesuai kebutuhan
                 if (inferenceTimeMs > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: 9,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHighest,
@@ -84,15 +102,15 @@ class MetricProgressCard extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.bolt_rounded,
-                          size: 13,
+                          size: 14,
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 3),
                         Text(
                           '$inferenceTimeMs ms',
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -120,38 +138,40 @@ class MetricProgressCard extends StatelessWidget {
               ),
             ],
             if (isBananaLeaf) ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               _MetricRow(
                 label: severity == SeverityLevel.healthy
-                    ? 'Keyakinan Daun Sehat'
-                    : 'Keyakinan Deteksi U-Net',
-                valueText: '${confidencePercentage.toStringAsFixed(1)}%',
+                    ? 'Keyakinan Kondisi Sehat'
+                    : 'Tingkat Keyakinan',
+                valueText:
+                    '$_confidenceFriendlyLabel · ${confidencePercentage.toStringAsFixed(1)}%',
                 progress: confidenceProgress,
-                color: severity.color,
+                color: statusColor,
               ),
               const SizedBox(height: 14),
               _MetricRow(
-                label: 'Luas Area Bercak (Frame)',
+                label: 'Luas Bercak Daun',
                 valueText: '${infectedAreaPercentage.toStringAsFixed(2)}%',
                 progress: areaProgress,
                 color: severity == SeverityLevel.healthy
-                    ? const Color(0xFF40916C)
-                    : severity.color,
+                    ? AppColors.adaptiveStatusColor(context, AppColors.healthy)
+                    : statusColor,
               ),
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: severity.backgroundColor.withValues(alpha: 0.65),
+                  color: statusBg,
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.25)),
                 ),
                 child: Text(
                   severity.shortSummary,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     height: 1.45,
-                    color: severity.color,
+                    color: statusColor,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -183,8 +203,11 @@ class _MetricRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          spacing: 8,
+          runSpacing: 2,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
               label,
@@ -202,12 +225,12 @@ class _MetricRow extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
           child: LinearProgressIndicator(
             value: progress,
-            minHeight: 8,
+            minHeight: 9,
             backgroundColor: theme.colorScheme.surfaceContainerHighest,
             color: color,
           ),

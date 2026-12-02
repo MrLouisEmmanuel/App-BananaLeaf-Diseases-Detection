@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Skeleton loading card saat Gemini AI menganalisis di latar belakang,
-/// sementara hasil segmentasi U-Net lokal sudah tampil instan di atas.
+/// Skeleton loading card saat diagnosis detail diproses di latar belakang,
+/// sementara hasil deteksi bercak lokal sudah tampil instan di atas.
 class AiShimmerCard extends StatefulWidget {
   final VoidCallback? onCancel;
 
@@ -52,9 +52,9 @@ class _AiShimmerCardState extends State<AiShimmerCard>
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
-                    'Gemini AI sedang menganalisis jenis penyakit...',
+                    'Sedang mengidentifikasi jenis penyakit & solusi...',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
