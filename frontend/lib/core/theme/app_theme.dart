@@ -223,8 +223,46 @@ class AppTheme {
           borderSide: const BorderSide(color: AppColors.primary, width: 1.8),
         ),
       ),
-      chipTheme: baseTheme.chipTheme.copyWith(
-        labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      chipTheme: ChipThemeData(
+        color: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return Colors.grey.shade200;
+          }
+          if (states.contains(WidgetState.selected)) {
+            return AppColors.primaryContainer;
+          }
+          return const Color(0xFFEEF5F0);
+        }),
+        backgroundColor: const Color(0xFFEEF5F0),
+        selectedColor: AppColors.primaryContainer,
+        secondarySelectedColor: AppColors.primaryContainer,
+        disabledColor: Colors.grey.shade200,
+        surfaceTintColor: Colors.transparent,
+        checkmarkColor: AppColors.primaryDark,
+        iconTheme: const IconThemeData(
+          color: AppColors.primary,
+          size: 18,
+        ),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const BorderSide(color: AppColors.primary, width: 1.4);
+          }
+          return const BorderSide(color: Color(0xFFB7D3C2), width: 1.1);
+        }),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        labelStyle: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF1D2D23),
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primaryDark,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
     );
   }
@@ -328,8 +366,49 @@ class AppTheme {
           borderSide: BorderSide(color: colorScheme.primary, width: 1.8),
         ),
       ),
-      chipTheme: baseTheme.chipTheme.copyWith(
-        labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      chipTheme: ChipThemeData(
+        color: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return Colors.white.withValues(alpha: 0.08);
+          }
+          if (states.contains(WidgetState.selected)) {
+            return colorScheme.primaryContainer;
+          }
+          return const Color(0xFF223329);
+        }),
+        backgroundColor: const Color(0xFF223329),
+        selectedColor: colorScheme.primaryContainer,
+        secondarySelectedColor: colorScheme.primaryContainer,
+        disabledColor: Colors.white.withValues(alpha: 0.08),
+        surfaceTintColor: Colors.transparent,
+        checkmarkColor: colorScheme.onPrimaryContainer,
+        iconTheme: IconThemeData(
+          color: colorScheme.primary,
+          size: 18,
+        ),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return BorderSide(color: colorScheme.primary, width: 1.4);
+          }
+          return BorderSide(
+            color: Colors.white.withValues(alpha: 0.22),
+            width: 1.1,
+          );
+        }),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        labelStyle: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: colorScheme.onSurface,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: colorScheme.onPrimaryContainer,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
     );
   }
