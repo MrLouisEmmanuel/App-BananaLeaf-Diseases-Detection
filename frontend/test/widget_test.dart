@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:banana_leaf_detection/core/theme/app_theme.dart';
 import 'package:banana_leaf_detection/main.dart';
 import 'package:banana_leaf_detection/models/ai_diagnosis.dart';
 import 'package:banana_leaf_detection/models/auth_user.dart';
@@ -450,6 +451,67 @@ void main() {
       expect(find.text('Infeksi Sedang'), findsOneWidget);
       expect(find.text('Sangat yakin · 93.2%'), findsOneWidget);
       expect(find.text('Luas Bercak Daun'), findsOneWidget);
+    });
+
+    testWidgets('Chip, ChoiceChip, dan ActionChip memiliki warna teks berkontras tinggi di Light & Dark Mode',
+        (WidgetTester tester) async {
+      Widget buildChipGallery(ThemeData theme) {
+        return MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Wrap(
+              spacing: 8,
+              children: [
+                const Chip(label: Text('Offline')),
+                ChoiceChip(
+                  label: const Text('Semua'),
+                  selected: true,
+                  onSelected: (_) {},
+                ),
+                ChoiceChip(
+                  label: const Text('Bercak Daun'),
+                  selected: false,
+                  onSelected: (_) {},
+                ),
+                ActionChip(
+                  label: const Text('7 Hari Lagi'),
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      // 1. Light Mode: teks chip HARUS gelap (bukan putih tak terlihat)
+      await tester.pumpWidget(buildChipGallery(AppTheme.light()));
+      await tester.pumpAndSettle();
+
+      for (final label in ['Offline', 'Semua', 'Bercak Daun', '7 Hari Lagi']) {
+        final ctx = tester.element(find.text(label));
+        final effectiveColor = DefaultTextStyle.of(ctx).style.color;
+        expect(effectiveColor, isNotNull, reason: 'Warna teks "$label" di Light Mode null');
+        expect(
+          effectiveColor!.computeLuminance(),
+          lessThan(0.25),
+          reason: 'Teks "$label" di Light Mode terlalu terang ($effectiveColor)',
+        );
+      }
+
+      // 2. Dark Mode: teks chip HARUS terang agar terbaca di atas latar gelap
+      await tester.pumpWidget(buildChipGallery(AppTheme.dark()));
+      await tester.pumpAndSettle();
+
+      for (final label in ['Offline', 'Semua', 'Bercak Daun', '7 Hari Lagi']) {
+        final ctx = tester.element(find.text(label));
+        final effectiveColor = DefaultTextStyle.of(ctx).style.color;
+        expect(effectiveColor, isNotNull, reason: 'Warna teks "$label" di Dark Mode null');
+        expect(
+          effectiveColor!.computeLuminance(),
+          greaterThan(0.45),
+          reason: 'Teks "$label" di Dark Mode terlalu gelap ($effectiveColor)',
+        );
+      }
     });
   });
 }
