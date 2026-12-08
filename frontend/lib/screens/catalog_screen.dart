@@ -92,10 +92,22 @@ class _CatalogScreenState extends State<CatalogScreen> {
             child: Chip(
               avatar: Icon(
                 Icons.offline_pin_rounded,
-                size: 16,
-                color: theme.colorScheme.primary,
+                size: 17,
+                color: AppColors.successOnSurface(context),
               ),
-              label: const Text('Offline', style: TextStyle(fontSize: 12.5)),
+              label: Text(
+                'Offline',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.successOnSurface(context),
+                ),
+              ),
+              color: WidgetStatePropertyAll(AppColors.successSurface(context)),
+              backgroundColor: AppColors.successSurface(context),
+              side: BorderSide(
+                color: AppColors.successOnSurface(context).withValues(alpha: 0.35),
+              ),
               visualDensity: VisualDensity.compact,
             ),
           ),

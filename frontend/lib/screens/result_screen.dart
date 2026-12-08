@@ -782,13 +782,26 @@ class _ResultScreenState extends State<ResultScreen> {
               final text = entry.value;
               final isDone = interactive && _completedSteps.contains(index);
 
+              final isDark = theme.brightness == Brightness.dark;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Material(
                   color: isDone
-                      ? AppColors.successSurface(context).withValues(alpha: 0.6)
-                      : theme.colorScheme.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(14),
+                      ? AppColors.successSurface(context).withValues(alpha: 0.72)
+                      : (isDark
+                          ? const Color(0xFF1F2E25)
+                          : const Color(0xFFF3F8F5)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: isDone
+                          ? AppColors.successOnSurface(context)
+                              .withValues(alpha: 0.35)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.12)
+                              : const Color(0xFFD5E6DC)),
+                    ),
+                  ),
                   child: InkWell(
                     onTap:
                         interactive ? () => _toggleTreatmentStep(index) : null,
